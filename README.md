@@ -69,8 +69,10 @@ En todos los archivos:
   - `cuerpo`, el JSON enviado, o `null` si no hubo cuerpo;
   - `cabeceras`, si viene: las cabeceras `X-` que salen de los parámetros, con el nombre en minúsculas. Las demás
     cabeceras del pedido no se comparan.
-- **Esperado con `envia: false`**: no hubo ningún pedido y el SDK lanzó `error`. Si viene `sugerencia`, el mensaje
-  la propone como la clave que se quiso escribir.
+- **Esperado con `envia: false`**: no hubo ningún pedido y el SDK lanzó `error`.
+- **`sugerencia`** viene en todo caso de clave desconocida (decisión 3):
+  - un texto: el mensaje propone esa clave como la que se quiso escribir;
+  - `null`: el mensaje no propone ninguna clave.
 - **Mensajes**: en todo caso con error, el mensaje no contiene como palabra ningún valor de texto de `params` de 4
   caracteres o más (decisión 6).
 

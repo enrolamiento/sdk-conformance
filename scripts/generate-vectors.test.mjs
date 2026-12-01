@@ -1,5 +1,5 @@
 // Pruebas del repo: los vectores guardados son los que produce el SDK de Node de referencia.
-// Correr con `node --test scripts/` (el SDK se toma de ENROLAMIENTO_SDK o de node_modules/enrolamiento).
+// Correr con `node --test "scripts/*.test.mjs"` (el SDK se toma de ENROLAMIENTO_SDK o de node_modules/enrolamiento).
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -66,4 +66,35 @@ test('reintentos.json cubre caf.descargar sin repetición ante red caída', asyn
   assert.ok(caso, 'falta caf_v1_descargar con error de red');
   assert.equal(caso.entrada.metodo, 'caf.descargar');
   assert.deepEqual(caso.esperado, { intentos: 1, lanza: 'ErrorDeConexion' });
+});
+
+test('parametros.json dice sugerencia: null cuando el SDK no propone ninguna clave', async () => {
+  const { casos } = JSON.parse(await leerGuardado('parametros.json'));
+  const caso = casos.find((c) => c.nombre === 'dos ediciones no sugieren (ambeinte)');
+  assert.ok(caso, 'falta el caso de dos ediciones');
+  assert.deepEqual(caso.esperado, { envia: false, error: 'ErrorDeConfiguracion', sugerencia: null });
+});
+
+test('reintentos.json: solo la lista manual o nunca detiene el reintento', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  for (const [nombre, codigo] of [
+    ['código manual no se reintenta', 'CERT_ERROR'],
+    ['código nunca no se reintenta', 'CERT_EXPIRADO'],
+  ]) {
+    const caso = casos.find((c) => c.nombre === nombre);
+    assert.ok(caso, `falta «${nombre}»`);
+    const [respuesta] = caso.entrada.respuestas;
+    assert.equal(respuesta.cabeceras['X-Codigo-Error'], codigo, nombre);
+    // Con X-Reintentable: si, sin la lista el SDK reintentaría (la operación es idempotente).
+    assert.equal(respuesta.cabeceras['X-Reintentable'], 'si', nombre);
+    assert.deepEqual(caso.esperado, { intentos: 1, lanza: 'ErrorDeNegocio' }, nombre);
+  }
+});
+
+test('reintentos.json registra un 429 sin código en caf.descargar', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  const caso = casos.find(
+    (c) => c.entrada.operacion === 'caf_v1_descargar' && c.entrada.respuestas[0].status === 429 && !c.entrada.respuestas[0].cabeceras?.['X-Codigo-Error'],
+  );
+  assert.ok(caso, 'falta el 429 sin código en caf_v1_descargar');
 });

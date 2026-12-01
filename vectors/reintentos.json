@@ -272,9 +272,11 @@
           {
             "status": 500,
             "cabeceras": {
-              "X-Codigo-Error": "UKN"
+              "X-Codigo-Error": "CERT_ERROR",
+              "X-Reintentable": "si",
+              "Retry-After": "0"
             },
-            "cuerpo": "UKN:x"
+            "cuerpo": "CERT_ERROR:x"
           }
         ]
       },
@@ -299,7 +301,9 @@
           {
             "status": 500,
             "cabeceras": {
-              "X-Codigo-Error": "CERT_EXPIRADO"
+              "X-Codigo-Error": "CERT_EXPIRADO",
+              "X-Reintentable": "si",
+              "Retry-After": "0"
             },
             "cuerpo": "CERT_EXPIRADO:x"
           }
@@ -400,6 +404,40 @@
       "esperado": {
         "intentos": 1,
         "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "caf.descargar repite un 429 sin código (por status)",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 429,
+            "cabeceras": {
+              "Retry-After": "0"
+            },
+            "cuerpo": ""
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
       }
     },
     {

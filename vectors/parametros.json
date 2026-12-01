@@ -121,7 +121,8 @@
       },
       "esperado": {
         "envia": false,
-        "error": "ErrorDeConfiguracion"
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": null
       }
     },
     {
@@ -141,7 +142,8 @@
       },
       "esperado": {
         "envia": false,
-        "error": "ErrorDeConfiguracion"
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": null
       }
     },
     {
@@ -276,7 +278,8 @@
       },
       "esperado": {
         "envia": false,
-        "error": "ErrorDeConfiguracion"
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": null
       }
     },
     {

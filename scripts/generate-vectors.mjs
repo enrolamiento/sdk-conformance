@@ -173,8 +173,12 @@ async function casosDeEnvio(contexto, definiciones) {
       if (pedidos.length > 0) throw new Error(`${nombre}: lanzó después de enviar`);
       comprobarMensaje(operacion, params, error);
       esperado = { envia: false, error: error.name };
-      const sugerencia = /¿quiso decir `([^`]+)`\?/.exec(error.message);
-      if (sugerencia) esperado.sugerencia = sugerencia[1];
+      // En una clave desconocida, `sugerencia` siempre va: la clave propuesta, o null si el mensaje no propone ninguna.
+      if (/la operación no recibe /.test(error.message)) {
+        const sugerencias = [...error.message.matchAll(/¿quiso decir `([^`]+)`\?/g)];
+        if (sugerencias.length > 1) throw new Error(`${nombre}: un caso con varias sugerencias no cabe en el formato`);
+        esperado.sugerencia = sugerencias.length === 1 ? sugerencias[0][1] : null;
+      }
     }
     casos.push({ nombre, entrada, esperado });
   }
@@ -368,8 +372,17 @@ function definicionesDeReintentos() {
       ...listar,
       respuestas: [conCodigo(500, 'SII_ERROR_CXN', { 'Retry-After': '31' })],
     },
-    { nombre: 'código manual no se reintenta', ...listar, respuestas: [conCodigo(500, 'UKN')] },
-    { nombre: 'código nunca no se reintenta', ...listar, respuestas: [conCodigo(500, 'CERT_EXPIRADO')] },
+    // Con X-Reintentable: si y una operación idempotente, la regla 5 reintentaría: solo la lista lo impide.
+    {
+      nombre: 'código manual no se reintenta',
+      ...listar,
+      respuestas: [conCodigo(500, 'CERT_ERROR', { 'X-Reintentable': 'si', 'Retry-After': '0' })],
+    },
+    {
+      nombre: 'código nunca no se reintenta',
+      ...listar,
+      respuestas: [conCodigo(500, 'CERT_EXPIRADO', { 'X-Reintentable': 'si', 'Retry-After': '0' })],
+    },
     {
       nombre: 'código no listado con X-Reintentable si, idempotente',
       ...listar,
@@ -381,6 +394,11 @@ function definicionesDeReintentos() {
       respuestas: [conCodigo(500, 'OTRO_CODIGO', { 'X-Reintentable': 'si', 'Retry-After': '0' })],
     },
     { nombre: 'código no listado sin X-Reintentable', ...listar, respuestas: [conCodigo(500, 'OTRO_CODIGO')] },
+    {
+      nombre: 'caf.descargar repite un 429 sin código (por status)',
+      ...descargar,
+      respuestas: [{ status: 429, cabeceras: { 'Retry-After': '0' }, cuerpo: '' }, ok],
+    },
     { nombre: '409 sin código no se reintenta por omisión', ...listar, respuestas: [{ status: 409, cuerpo: '' }] },
     {
       nombre: '409 sin código se reintenta con esperaMaximaMs 70000, aun sin idempotencia',

@@ -54,7 +54,8 @@ Vectores: [`vectors/ambiente.json`](vectors/ambiente.json).
 - **Los nombres distinguen mayúsculas y minúsculas.**
 - **El error sugiere la clave conocida más parecida**, si la hay: la que difiere solo en mayúsculas o, si ninguna,
   la que está a **una edición** (un carácter de más, de menos o cambiado). Dos ediciones, también una
-  transposición (`ambeinte`), no dan sugerencia. Entre varias candidatas gana la primera en orden alfabético.
+  transposición (`ambeinte`), no dan sugerencia. Entre varias candidatas gana la primera en orden ordinal (por código de carácter: las mayúsculas antes que las
+  minúsculas).
 - El mensaje nombra todas las claves desconocidas, sin caracteres de control y cortadas a 40 caracteres; nunca
   sus valores.
 - Una clave sin valor (`undefined` en Node) se ignora. Un parámetro de ruta que falta, vacío, `.` o `..` también es
@@ -79,7 +80,9 @@ Ante un intento fallido, **la primera regla que calza decide**:
    decide su código.
 5. **Un código que la operación no lista**: se reintenta solo si la respuesta trae `X-Reintentable: si` y la
    operación es idempotente.
-6. Todo lo demás (un error sin código, un 401, un error del framework) no se reintenta.
+6. Lo que no calzó en las reglas anteriores (un error sin código cuyo status la operación no lista, un 401, un
+   error del framework) no se reintenta. Un 429 sin código sí se reintenta por la regla 4 si la operación lista
+   `"429"`, aunque no sea idempotente (`caf_v1_descargar`): el pedido no se ejecutó.
 
 Sobre esas reglas:
 
