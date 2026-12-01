@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "firma válida",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=34e90f19448dadaa7e40859a91267366d261f456cf17c5d3145c280eebbc5c2f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "certificacion.finalizada",
+          "id": "entrega-de-prueba-1",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "rut": "11111111-1",
+          "resolucion": {
+            "numero": 80,
+            "fecha": "2026-11-30"
+          },
+          "respaldo": null
+        }
+      }
+    },
+    {
+      "nombre": "firmado con otro secreto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=7f1a23f0ea645011ce9eaec23518bef5179ae41d623826efff913ee9ebc38004"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo alterado",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgxLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=34e90f19448dadaa7e40859a91267366d261f456cf17c5d3145c280eebbc5c2f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha vencida",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T11:54:59.000Z",
+          "X-Enrolamiento-Firma": "sha256=1e2b87d8359ee07ff209308ba4fc70acdd5c59aa83c79185c3b29d27c4f22495"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "sin firma",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "aviso de prueba (\"prueba\": true)",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJwcnVlYmEiOnRydWUsImlkIjoiZW50cmVnYS1kZS1wcnVlYmEtMiIsImZlY2hhIjoiMjAyNi0xMS0zMFQwOTowMDowMC0wMzowMCIsInJ1dCI6IjExMTExMTExLTEiLCJyZXNvbHVjaW9uIjp7Im51bWVybyI6ODAsImZlY2hhIjoiMjAyNi0xMS0zMCJ9LCJyZXNwYWxkbyI6bnVsbH0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=db21c86268c1ee9b05b8182c505e1962d920ef77d0c7bdeb6b36966f0c0959f0"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "certificacion.finalizada",
+          "prueba": true,
+          "id": "entrega-de-prueba-2",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "rut": "11111111-1",
+          "resolucion": {
+            "numero": 80,
+            "fecha": "2026-11-30"
+          },
+          "respaldo": null
+        }
+      }
+    },
+    {
+      "nombre": "fecha dentro de la tolerancia",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T11:55:01.000Z",
+          "X-Enrolamiento-Firma": "sha256=f5ec926b6184c8860d20b45e6aae2c596ec558fc20265f713df3c91f1fe0970a"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "certificacion.finalizada",
+          "id": "entrega-de-prueba-1",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "rut": "11111111-1",
+          "resolucion": {
+            "numero": 80,
+            "fecha": "2026-11-30"
+          },
+          "respaldo": null
+        }
+      }
+    },
+    {
+      "nombre": "fecha futura fuera de la tolerancia",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T12:05:01.000Z",
+          "X-Enrolamiento-Firma": "sha256=a054726af5d466f6af158e08c4ca87eeb851b34558f2ae5d719d7740d6cccc77"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "tolerancia propia",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T11:54:59.000Z",
+          "X-Enrolamiento-Firma": "sha256=1e2b87d8359ee07ff209308ba4fc70acdd5c59aa83c79185c3b29d27c4f22495"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000,
+        "toleranciaMs": 600000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "certificacion.finalizada",
+          "id": "entrega-de-prueba-1",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "rut": "11111111-1",
+          "resolucion": {
+            "numero": 80,
+            "fecha": "2026-11-30"
+          },
+          "respaldo": null
+        }
+      }
+    },
+    {
+      "nombre": "cabeceras en minúsculas",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "x-enrolamiento-fecha": "2026-11-30T09:00:00-03:00",
+          "x-enrolamiento-firma": "sha256=34e90f19448dadaa7e40859a91267366d261f456cf17c5d3145c280eebbc5c2f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "certificacion.finalizada",
+          "id": "entrega-de-prueba-1",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "rut": "11111111-1",
+          "resolucion": {
+            "numero": 80,
+            "fecha": "2026-11-30"
+          },
+          "respaldo": null
+        }
+      }
+    },
+    {
+      "nombre": "firma sin el prefijo sha256=",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "34e90f19448dadaa7e40859a91267366d261f456cf17c5d3145c280eebbc5c2f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "sin fecha",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Firma": "sha256=34e90f19448dadaa7e40859a91267366d261f456cf17c5d3145c280eebbc5c2f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha ilegible",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTEiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJydXQiOiIxMTExMTExMS0xIiwicmVzb2x1Y2lvbiI6eyJudW1lcm8iOjgwLCJmZWNoYSI6IjIwMjYtMTEtMzAifSwicmVzcGFsZG8iOm51bGx9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "ayer",
+          "X-Enrolamiento-Firma": "sha256=c4ce9b70659d6fec923bbc8bc18a5edaaad2f6955161038ba76f37f75ea742a4"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo con caracteres fuera de ASCII",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTMiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiQ29tcGHDscOtYSDDkWFuZMO6IOKAlCBvayJ9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=9675f85c2b3d17b20337ffc7a80cc141590de8e68927f2af227589b2e6a44f31"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-3",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "nota": "Compañía Ñandú — ok"
+        }
+      }
+    },
+    {
+      "nombre": "evento desconocido se devuelve igual",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJldmVudG8uZnV0dXJvIiwiaWQiOiJlbnRyZWdhLWRlLXBydWViYS00IiwiZmVjaGEiOiIyMDI2LTExLTMwVDA5OjAwOjAwLTAzOjAwIn0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=7c576824166eb7bc7dea8bd1dfabec488bfc6e8295c8f1e3e955ce93ec233bcd"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "evento.futuro",
+          "id": "entrega-de-prueba-4",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "firmado pero no es un evento",
+      "entrada": {
+        "cuerpoBase64": "WzEsMiwzXQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=7e39ada66a6440c20e09429d739d771c1f1f1bc0396a9dfb3ab5ac55d2ed5c4c"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    }
+  ]
+}

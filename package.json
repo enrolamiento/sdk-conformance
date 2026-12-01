@@ -1,0 +1,19 @@
+{
+  "name": "sdk-conformance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Guía de diseño común y vectores de conformidad de los SDK oficiales de la API de Enrolamiento.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-vectors.mjs",
+    "check": "node scripts/generate-vectors.mjs --check",
+    "test": "node --test \"scripts/*.test.mjs\""
+  },
+  "devDependencies": {
+    "enrolamiento": "0.6.0"
+  }
+}

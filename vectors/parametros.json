@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "todas las claves conocidas",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/listar/33",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ruta, query, cabecera y cuerpo",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "ultimoFolio": 100,
+          "consultarSii": "true"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "ultimoFolio": "100",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "cabeceras": {
+          "x-consultar-sii": "true"
+        }
+      }
+    },
+    {
+      "nombre": "nombres del contrato sin traducir",
+      "entrada": {
+        "operacion": "portabilidad_v1_sesiones",
+        "metodo": "portabilidad.sesiones",
+        "params": {
+          "rut": "11111111-1",
+          "referencia_externa": "pedido-123",
+          "url_retorno": "https://ejemplo.cl/volver",
+          "prueba": true
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "query": {},
+        "cuerpo": {
+          "rut": "11111111-1",
+          "referencia_externa": "pedido-123",
+          "url_retorno": "https://ejemplo.cl/volver",
+          "prueba": true
+        }
+      }
+    },
+    {
+      "nombre": "query fija de la operación",
+      "entrada": {
+        "operacion": "respaldos_v1_descargar",
+        "metodo": "respaldos.descargar",
+        "params": {
+          "id": "respaldo-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/respaldos/respaldo-de-prueba/descargar",
+        "query": {
+          "formato": "json"
+        },
+        "cuerpo": null
+      }
+    },
+    {
+      "nombre": "query fija no se recibe como parámetro",
+      "entrada": {
+        "operacion": "respaldos_v1_descargar",
+        "metodo": "respaldos.descargar",
+        "params": {
+          "id": "respaldo-de-prueba",
+          "formato": "zip"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "clave desconocida sin parecida",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "desconocida": "valor-secreto"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "mayúsculas distintas (Ambiente)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "Ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "ambiente"
+      }
+    },
+    {
+      "nombre": "una letra de menos (ambiete)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiete": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "ambiente"
+      }
+    },
+    {
+      "nombre": "una letra de menos (Contrasena)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasena": "clave-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "Contrasenna"
+      }
+    },
+    {
+      "nombre": "minúsculas distintas (contrasenna)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "Contrasenna"
+      }
+    },
+    {
+      "nombre": "una letra cambiada (tipoDocumenta)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumenta": 33,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "tipoDocumento"
+      }
+    },
+    {
+      "nombre": "una letra de más (ruts)",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "ruts": "11111111-1"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "rut"
+      }
+    },
+    {
+      "nombre": "dos ediciones no sugieren (ambeinte)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambeinte": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "falta un parámetro de ruta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {},
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "parámetro de ruta vacío",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": ""
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "parámetro de ruta \"..\"",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": ".."
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "parámetro de ruta con caracteres reservados",
+      "entrada": {
+        "operacion": "respaldos_v1_consultar",
+        "metodo": "respaldos.consultar",
+        "params": {
+          "id": "a/b?c"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/respaldos/a%2Fb%3Fc",
+        "query": {},
+        "cuerpo": null
+      }
+    },
+    {
+      "nombre": "operación sin parámetros",
+      "entrada": {
+        "operacion": "certificaciones_v1_stats",
+        "metodo": "certificaciones.v1.stats",
+        "params": {},
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/stats",
+        "query": {},
+        "cuerpo": null
+      }
+    }
+  ]
+}

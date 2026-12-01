@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "idempotente: red caída y luego 200",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "red": true
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "idempotente: red caída tres veces agota los reintentos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "red": true
+          },
+          {
+            "red": true
+          },
+          {
+            "red": true
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 3,
+        "lanza": "ErrorDeConexion"
+      }
+    },
+    {
+      "nombre": "caf.descargar no se repite ante red caída",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "red": true
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeConexion"
+      }
+    },
+    {
+      "nombre": "idempotente: 504 sin código y luego 200",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 504,
+            "cuerpo": ""
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "caf.descargar no se repite ante 504 sin código",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 504,
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeTiempoAgotado"
+      }
+    },
+    {
+      "nombre": "código automático con Retry-After",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "SII_ERROR_CXN",
+              "Retry-After": "0"
+            },
+            "cuerpo": "SII_ERROR_CXN:x"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "código automático sin Retry-After",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "SII_ERROR_CXN"
+            },
+            "cuerpo": "SII_ERROR_CXN:x"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "caf.descargar repite un 429 automático (no se ejecutó)",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 429,
+            "cabeceras": {
+              "X-Codigo-Error": "CAF_REQUEST_IN_PROGRESS",
+              "Retry-After": "0"
+            },
+            "cuerpo": "CAF_REQUEST_IN_PROGRESS:x"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "Retry-After mayor que esperaMaximaMs no se reintenta",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "SII_ERROR_CXN",
+              "Retry-After": "31"
+            },
+            "cuerpo": "SII_ERROR_CXN:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "código manual no se reintenta",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "UKN"
+            },
+            "cuerpo": "UKN:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "código nunca no se reintenta",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "CERT_EXPIRADO"
+            },
+            "cuerpo": "CERT_EXPIRADO:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "código no listado con X-Reintentable si, idempotente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "OTRO_CODIGO",
+              "X-Reintentable": "si",
+              "Retry-After": "0"
+            },
+            "cuerpo": "OTRO_CODIGO:x"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "código no listado con X-Reintentable si, no idempotente",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "OTRO_CODIGO",
+              "X-Reintentable": "si",
+              "Retry-After": "0"
+            },
+            "cuerpo": "OTRO_CODIGO:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "código no listado sin X-Reintentable",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "OTRO_CODIGO"
+            },
+            "cuerpo": "OTRO_CODIGO:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "409 sin código no se reintenta por omisión",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 409,
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeLimite"
+      }
+    },
+    {
+      "nombre": "409 sin código se reintenta con esperaMaximaMs 70000, aun sin idempotencia",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "opcionesDelCliente": {
+          "esperaMaximaMs": 70000
+        },
+        "respuestas": [
+          {
+            "status": 409,
+            "cuerpo": ""
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "409 con código lo decide su código",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 409,
+            "cabeceras": {
+              "X-Codigo-Error": "UKN"
+            },
+            "cuerpo": "UKN:x"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "maxReintentos 0",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "opcionesDelCliente": {
+          "maxReintentos": 0
+        },
+        "respuestas": [
+          {
+            "red": true
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeConexion"
+      }
+    },
+    {
+      "nombre": "maxReintentos 1",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "opcionesDelCliente": {
+          "maxReintentos": 1
+        },
+        "respuestas": [
+          {
+            "red": true
+          },
+          {
+            "red": true
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2,
+        "lanza": "ErrorDeConexion"
+      }
+    },
+    {
+      "nombre": "error de negocio sin código no se reintenta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cuerpo": "Ocurrió un error."
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeNegocio"
+      }
+    },
+    {
+      "nombre": "401 no se reintenta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 401,
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeAutenticacion"
+      }
+    },
+    {
+      "nombre": "x-irreversible e idempotente (caf.anular): red caída y luego 200",
+      "entrada": {
+        "operacion": "caf_v1_anular",
+        "metodo": "caf.anular",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "inicio": 1,
+          "fin": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "red": true
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    }
+  ]
+}

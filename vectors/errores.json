@@ -1,0 +1,539 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "409 sin código: límite de pedidos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 409,
+          "cabeceras": {},
+          "cuerpo": ""
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeLimite",
+        "jerarquia": [
+          "ErrorDeLimite",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 409,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Se excedió el número de pedidos permitido.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "409 con código: negocio",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 409,
+          "cabeceras": {
+            "X-Codigo-Error": "CERT_EN_PROCESO"
+          },
+          "cuerpo": "CERT_EN_PROCESO:Hay un proceso en curso."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 409,
+        "codigo": "CERT_EN_PROCESO",
+        "subcodigo": null,
+        "mensaje": "Hay un proceso en curso.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_EN_PROCESO"
+      }
+    },
+    {
+      "nombre": "401 con Message",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"Authorization has been denied for this request.\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Authorization has been denied for this request.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "401 sin cuerpo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {},
+          "cuerpo": ""
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API rechazó las credenciales.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "504 sin código: tiempo agotado",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 504,
+          "cabeceras": {},
+          "cuerpo": "<html>Gateway Timeout</html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeTiempoAgotado",
+        "jerarquia": [
+          "ErrorDeTiempoAgotado",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 504,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La capa de entrada cortó el pedido a los 60 segundos; el pedido puede seguir en curso.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "504 con código: negocio",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 504,
+          "cabeceras": {
+            "X-Codigo-Error": "SII_ERROR_CXN"
+          },
+          "cuerpo": "SII_ERROR_CXN:El SII no respondió."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 504,
+        "codigo": "SII_ERROR_CXN",
+        "subcodigo": null,
+        "mensaje": "El SII no respondió.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-SII_ERROR_CXN"
+      }
+    },
+    {
+      "nombre": "código en cabecera y cuerpo con subcódigo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "CERT_ERROR",
+            "X-Reintentable": "no"
+          },
+          "cuerpo": "CERT_ERROR:CERT_EXPIRADO:El certificado está vencido."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "CERT_ERROR",
+        "subcodigo": "CERT_EXPIRADO",
+        "mensaje": "El certificado está vencido.",
+        "reintentable": "no",
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_ERROR"
+      }
+    },
+    {
+      "nombre": "código en cabecera y cuerpo sin el código",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "UKN",
+            "X-Reintentable": "desconocido"
+          },
+          "cuerpo": "Error desconocido del SII."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "UKN",
+        "subcodigo": null,
+        "mensaje": "Error desconocido del SII.",
+        "reintentable": "desconocido",
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-UKN"
+      }
+    },
+    {
+      "nombre": "X-Reintentable con mayúsculas y espacios",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "SII_ERROR_CXN",
+            "X-Reintentable": " SI "
+          },
+          "cuerpo": "SII_ERROR_CXN:Sin conexión."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "SII_ERROR_CXN",
+        "subcodigo": null,
+        "mensaje": "Sin conexión.",
+        "reintentable": "si",
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-SII_ERROR_CXN"
+      }
+    },
+    {
+      "nombre": "X-Reintentable con un valor desconocido",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "UKN",
+            "X-Reintentable": "tal-vez"
+          },
+          "cuerpo": "UKN:x"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "UKN",
+        "subcodigo": null,
+        "mensaje": "x",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-UKN"
+      }
+    },
+    {
+      "nombre": "código solo en el cuerpo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "RUT_INVALIDO:El RUT no es válido."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "RUT_INVALIDO",
+        "subcodigo": null,
+        "mensaje": "El RUT no es válido.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-RUT_INVALIDO"
+      }
+    },
+    {
+      "nombre": "código y subcódigo solo en el cuerpo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "CERT_ERROR:CERT_REVOCADO:El certificado fue revocado."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "CERT_ERROR",
+        "subcodigo": "CERT_REVOCADO",
+        "mensaje": "El certificado fue revocado.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_ERROR"
+      }
+    },
+    {
+      "nombre": "error del framework (Message)",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"No HTTP resource was found.\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "No HTTP resource was found.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "JSON sin Message",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 400,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"error\":\"x\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 400,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "{\"error\":\"x\"}",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "texto plano sin código",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "Ocurrió un error."
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Ocurrió un error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "cuerpo vacío",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": ""
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con un error sin mensaje.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "código con caracteres que se codifican en la URL de ayuda",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "COD#1"
+          },
+          "cuerpo": "COD#1:x"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "COD#1",
+        "subcodigo": null,
+        "mensaje": "x",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-COD%231"
+      }
+    }
+  ]
+}

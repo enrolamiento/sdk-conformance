@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "ambiente en la llamada",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/listar/33",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ambiente del cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": 1
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/listar/33",
+        "query": {
+          "ambiente": "1"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "el de la llamada gana al del cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "ambienteDelCliente": 1
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/listar/33",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "sin ambiente en la llamada ni en el cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente 2",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 2
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente como texto \"0\"",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": "0"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente como texto \"prod\"",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": "prod"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente booleano",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": true
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente 2 en el cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": 2
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "caf.descargar sin ambiente",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "caf.descargar con ambiente 0",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ambiente en la ruta, de la llamada",
+      "entrada": {
+        "operacion": "empresas_v1_permisos",
+        "metodo": "empresas.permisos",
+        "params": {
+          "rutEmpresa": "11111111-1",
+          "rutUsuario": "11111111-1",
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/empresas/11111111-1/permisos/11111111-1/0",
+        "query": {},
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ambiente en la ruta, del cliente",
+      "entrada": {
+        "operacion": "empresas_v1_permisos",
+        "metodo": "empresas.permisos",
+        "params": {
+          "rutEmpresa": "11111111-1",
+          "rutUsuario": "11111111-1",
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": 1
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/empresas/11111111-1/permisos/11111111-1/1",
+        "query": {},
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ambiente en la ruta, sin ambiente",
+      "entrada": {
+        "operacion": "empresas_v1_permisos",
+        "metodo": "empresas.permisos",
+        "params": {
+          "rutEmpresa": "11111111-1",
+          "rutUsuario": "11111111-1",
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "operación sin ambiente ignora el del cliente",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": 0
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null
+      }
+    },
+    {
+      "nombre": "operación sin ambiente rechaza el de la llamada",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1",
+          "ambiente": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    }
+  ]
+}
