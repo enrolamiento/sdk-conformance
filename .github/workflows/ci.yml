@@ -20,3 +20,26 @@ jobs:
       - run: npm ci --ignore-scripts
       # Node 22 no recorre un directorio pasado a --test: se le da el patrón de los archivos de prueba.
       - run: node --test "scripts/*.test.mjs"
+
+  snippets:
+    name: Snippets de webhooks (${{ matrix.lenguaje }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.imagen }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lenguaje: PHP 8.1
+            imagen: php:8.1-cli
+            comando: php snippets/webhooks/run_vectors.php vectors/webhooks.json
+          - lenguaje: Python 3.10
+            imagen: python:3.10-slim
+            comando: python3 snippets/webhooks/run_vectors.py vectors/webhooks.json
+          - lenguaje: Java 17
+            imagen: eclipse-temurin:17
+            comando: >-
+              javac -encoding UTF-8 -d /tmp/clases snippets/webhooks/Verificar.java snippets/webhooks/RunVectors.java &&
+              java -Dfile.encoding=UTF-8 -cp /tmp/clases RunVectors vectors/webhooks.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: ${{ matrix.comando }}

@@ -9,6 +9,9 @@ diseño y los vectores de conformidad que cada SDK corre en su integración cont
 - [`vectors/`](vectors/): casos de entrada y resultado esperado, en JSON, independientes del lenguaje.
 - [`scripts/generate-vectors.mjs`](scripts/generate-vectors.mjs): genera los vectores con el SDK de Node
   ([`enrolamiento`](https://www.npmjs.com/package/enrolamiento)), que es la referencia.
+- [`snippets/webhooks/`](snippets/webhooks/): `verificar` de los webhooks en PHP, Python y Java, sin dependencias,
+  para quien integra sin SDK. La CI los corre contra `vectors/webhooks.json` con PHP 8.1, Python 3.10 y Java 17
+  (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`).
 
 Si usted integra la API, no necesita este repositorio: use el SDK de su lenguaje. Es para quien escribe o mantiene un
 SDK.
