@@ -181,7 +181,7 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
 ## 9. Sandbox
 
 - Cada SDK exporta la constante **`URL_DEL_SANDBOX`** (`https://sandbox.enrolamiento.cl`) para pasar como `urlBase` y
-  probar sin cuenta.
+  probar sin cuenta, desde la versión del SDK que la agrega (Node: 0.6.0). Las versiones anteriores no la tienen.
 - `urlBase` exige `https` (`http` solo hacia `localhost`, `127.0.0.1` o `[::1]`) y no admite credenciales, query
   ni fragmento.
 
@@ -200,7 +200,7 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
   se generó).
 - **Su CI falla si regenerar desde el contrato da diff.** Una revisión periódica compara además la copia del
   contrato con la publicada.
-- Cada pedido lleva `User-Agent: enrolamiento-<lenguaje>/<VERSION>` (`enrolamiento-node/0.6.0`).
+- Cada pedido lleva `User-Agent: enrolamiento-<lenguaje>/<VERSION>` (`enrolamiento-node/0.5.0`).
 
 ## 12. Conformidad
 
