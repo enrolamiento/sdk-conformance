@@ -15,4 +15,11 @@ for caso in casos:
     fallas += not bien
     print(('ok    ' if bien else 'FALLA ') + caso['nombre'])
 print(f'{len(casos) - fallas}/{len(casos)} casos')
+
+# Un NaN en el reloj o en la tolerancia rechaza, como en Node: no abre la ventana contra entregas repetidas.
+e = next(c['entrada'] for c in casos if c['esperado']['valido'])
+for nombre, ahora, tolerancia in (('ahora_ms NaN', float('nan'), 300_000), ('tolerancia_ms NaN', e['ahora'], float('nan'))):
+    bien = verificar(base64.b64decode(e['cuerpoBase64']), e['cabeceras'], e['secreto'], ahora, tolerancia) is None
+    fallas += not bien
+    print(('ok    ' if bien else 'FALLA ') + nombre)
 sys.exit(1 if fallas or not casos else 0)

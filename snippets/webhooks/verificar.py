@@ -11,7 +11,8 @@ FECHA = re.compile(r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{
 def verificar(cuerpo_crudo: bytes, cabeceras, secreto: str, ahora_ms=None, tolerancia_ms=300_000):
     """Devuelve el evento (dict) si el webhook viene firmado por Enrolamiento; si no, None.
 
-    cuerpo_crudo: los bytes exactos recibidos (Flask: request.get_data()); cabeceras: las del request.
+    cuerpo_crudo: los bytes exactos recibidos (Flask: request.get_data()).
+    cabeceras: request.headers (Flask, Django); no sirve request.META, que cambia los nombres.
     """
     if not secreto:
         raise ValueError('Falta el secreto de los webhooks')
@@ -32,7 +33,7 @@ def verificar(cuerpo_crudo: bytes, cabeceras, secreto: str, ahora_ms=None, toler
         return None
     ms = int(instante.timestamp()) * 1000 + int(((m[2] or '') + '000')[:3])
     ahora_ms = time.time() * 1000 if ahora_ms is None else ahora_ms
-    if abs(ahora_ms - ms) > tolerancia_ms:
+    if not abs(ahora_ms - ms) <= tolerancia_ms:  # así, un NaN rechaza
         return None
     try:
         evento = json.loads(cuerpo_crudo.decode('utf-8'))

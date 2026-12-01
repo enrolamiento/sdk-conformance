@@ -18,14 +18,18 @@ public final class Verificar {
         return verificar(cuerpoCrudo, cabeceras, secreto, System.currentTimeMillis(), 300_000);
     }
 
-    /** Devuelve el cuerpo como texto si el webhook viene firmado por Enrolamiento; si no, null. */
+    /**
+     * Devuelve el cuerpo como texto si el webhook viene firmado por Enrolamiento; si no, null. Luego lea ese texto
+     * con Jackson o Gson y descarte la entrega si no es un objeto JSON con `evento` de texto.
+     */
     public static String verificar(byte[] cuerpoCrudo, Map<String, String> cabeceras, String secreto,
             long ahoraMs, long toleranciaMs) throws GeneralSecurityException {
         if (secreto == null || secreto.isEmpty()) throw new IllegalArgumentException("Falta el secreto de los webhooks");
         String fecha = "", firma = "";
         for (Map.Entry<String, String> c : cabeceras.entrySet()) {
-            if (c.getKey().equalsIgnoreCase("X-Enrolamiento-Fecha")) fecha = c.getValue().trim();
-            if (c.getKey().equalsIgnoreCase("X-Enrolamiento-Firma")) firma = c.getValue().trim();
+            String v = c.getValue() == null ? "" : c.getValue().trim();
+            if ("X-Enrolamiento-Fecha".equalsIgnoreCase(c.getKey())) fecha = v;
+            if ("X-Enrolamiento-Firma".equalsIgnoreCase(c.getKey())) firma = v;
         }
         if (fecha.isEmpty() || !firma.startsWith("sha256=")) return null;
         Mac mac = Mac.getInstance("HmacSHA256");

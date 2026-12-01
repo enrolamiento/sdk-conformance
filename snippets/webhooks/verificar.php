@@ -1,6 +1,7 @@
 <?php
 // Devuelve el evento (array) si el webhook viene firmado por Enrolamiento; si no, null.
-// $cuerpoCrudo: file_get_contents('php://input'); $cabeceras: getallheaders() o similar.
+// $cuerpoCrudo: file_get_contents('php://input'); $cabeceras: getallheaders() o los de PSR-7.
+// No sirve $_SERVER, que cambia los nombres (HTTP_X_ENROLAMIENTO_FIRMA).
 function verificar(string $cuerpoCrudo, array $cabeceras, string $secreto, ?int $ahoraMs = null, int $toleranciaMs = 300000): ?array
 {
     if ($secreto === '') {

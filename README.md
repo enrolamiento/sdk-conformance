@@ -11,10 +11,12 @@ diseño y los vectores de conformidad que cada SDK corre en su integración cont
   ([`enrolamiento`](https://www.npmjs.com/package/enrolamiento)), que es la referencia.
 - [`snippets/webhooks/`](snippets/webhooks/): `verificar` de los webhooks en PHP, Python y Java, sin dependencias,
   para quien integra sin SDK. La CI los corre contra `vectors/webhooks.json` con PHP 8.1, Python 3.10 y Java 17
-  (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`).
+  (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`). Difieren del SDK de Node solo en entregas bien firmadas
+  que la API no envía: rechazan un cuerpo con BOM, Python y Java rechazan un «30 de febrero» y Python acepta `NaN`
+  en el cuerpo.
 
-Si usted integra la API, no necesita este repositorio: use el SDK de su lenguaje. Es para quien escribe o mantiene un
-SDK.
+Si usted integra la API, use el SDK de su lenguaje; si no hay uno, le sirven los snippets de los webhooks. El resto
+del repositorio es para quien escribe o mantiene un SDK.
 
 ## Cómo lo usa un SDK
 
