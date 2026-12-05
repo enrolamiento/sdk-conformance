@@ -463,6 +463,65 @@ test('un enum junto a properties y sin type dice que falta type, no type "object
   });
 });
 
+const CERTIFICADO = '#/components/schemas/Certificado';
+const AL_LADO = 'con claves al lado que el catálogo ignoraría: properties, type';
+
+test('un modelo con allOf, anyOf, oneOf, enum o const hace fallar el catálogo, también por el cuerpo', () => {
+  const base = { type: 'object', properties: { a: { type: 'string' } } };
+  for (const [extra, mensaje] of [
+    [{ allOf: [{ $ref: CERTIFICADO }] }, `allOf ${AL_LADO}`],
+    [{ anyOf: [{ $ref: CERTIFICADO }] }, `anyOf ${AL_LADO}`],
+    [{ oneOf: [{ $ref: CERTIFICADO }] }, `oneOf ${AL_LADO}`],
+    [{ enum: [{ a: 'x' }] }, 'enum en línea con type "object"'],
+    [{ const: { a: 'x' } }, 'const no soportado'],
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.Modelo = { ...base, ...extra };
+    const esperado = new RegExp(`esquema Modelo: ${mensaje}`);
+    assert.throws(() => catalogo(contrato), esperado, JSON.stringify(extra));
+    const porCuerpo = conCuerpo({ $ref: '#/components/schemas/Modelo' });
+    porCuerpo.components.schemas.Modelo = { ...base, ...extra };
+    assert.throws(() => catalogo(porCuerpo), esperado, `cuerpo con ${JSON.stringify(extra)}`);
+  }
+});
+
+test('un cuerpo en línea con allOf, anyOf, oneOf, enum o const hace fallar el catálogo', () => {
+  const base = { type: 'object', properties: { Contrasenna: { type: 'string' }, Data: { type: 'string' } } };
+  for (const [extra, mensaje] of [
+    [{ allOf: [{ $ref: CERTIFICADO }] }, `allOf ${AL_LADO}`],
+    [{ anyOf: [{ $ref: CERTIFICADO }] }, `anyOf ${AL_LADO}`],
+    [{ oneOf: [{ $ref: CERTIFICADO }] }, `oneOf ${AL_LADO}`],
+    [{ enum: [{ Data: 'x' }] }, 'enum en línea con type "object"'],
+    [{ const: { Data: 'x' } }, 'const no soportado'],
+  ]) {
+    assert.throws(
+      () => catalogo(conCuerpo({ ...base, ...extra })),
+      new RegExp(`caf_v1_descargar cuerpo: ${mensaje}`),
+      JSON.stringify(extra),
+    );
+  }
+});
+
+test('propertyNames con const, anyOf, oneOf o allOf hace fallar el catálogo', () => {
+  for (const [nombres, clave] of [
+    [{ const: 'a' }, 'const'],
+    [{ anyOf: [{ enum: ['a'] }] }, 'anyOf'],
+    [{ oneOf: [{ enum: ['a'] }] }, 'oneOf'],
+    [{ allOf: [{ enum: ['a'] }] }, 'allOf'],
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.ConMapa = {
+      type: 'object',
+      properties: { m: { type: 'object', additionalProperties: { type: 'integer' }, propertyNames: nombres } },
+    };
+    assert.throws(
+      () => catalogo(contrato),
+      new RegExp(`esquema ConMapa\\.m propertyNames: ${clave} no soportado`),
+      JSON.stringify(nombres),
+    );
+  }
+});
+
 test('un modelo con properties y un esquema en additionalProperties hace fallar el catálogo', () => {
   const contrato = structuredClone(CONTRATO);
   contrato.components.schemas.ConExtras = {

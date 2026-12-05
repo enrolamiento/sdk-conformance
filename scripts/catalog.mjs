@@ -193,6 +193,26 @@ function clavesAlLado(esquema, propia, contexto, errores) {
 }
 
 /**
+ * Las reglas de un esquema que no dependen de su tipo: un `anyOf`, `oneOf` o `allOf` sin claves al lado que el
+ * catálogo ignoraría (`clavesAlLado`), y sin `const`, que el catálogo no traduce. Las cumplen `leerTipo` (y por él los
+ * modelos) y el esquema en línea del cuerpo. Anota el error y devuelve `false` si no se cumplen.
+ * @param {any} esquema
+ * @param {string} contexto
+ * @param {string[]} errores
+ * @returns {boolean}
+ */
+function composicionSoportada(esquema, contexto, errores) {
+  for (const combinacion of ['anyOf', 'oneOf', 'allOf']) {
+    if (esquema[combinacion] !== undefined) return clavesAlLado(esquema, combinacion, contexto, errores);
+  }
+  if (esquema.const !== undefined) {
+    errores.push(`${contexto}: const no soportado: el catálogo no lo traduce`);
+    return false;
+  }
+  return true;
+}
+
+/**
  * Resuelve un esquema que el catálogo lee sin pasar por `leerTipo` (el del cuerpo, un `propertyNames`) con las mismas
  * reglas: ningún `$ref` del camino con claves al lado que el catálogo ignoraría (`clavesAlLado`), y, si el esquema
  * está en línea, no `properties` junto a claves adicionales (`conAdicionales`; el de un modelo con nombre lo revisa
@@ -553,11 +573,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
     if (esModelo(nombrado)) return conNulo({ t: 'ref', nombre }, esAnulable(nombrado));
     return leerTipo(contrato, nombrado, `${contexto} (${nombre})`, errores, profundidad + 1);
   }
+  if (!composicionSoportada(esquema, contexto, errores)) return cualquiera;
 
   for (const combinacion of ['anyOf', 'oneOf']) {
     const variantes = esquema[combinacion];
     if (variantes === undefined) continue;
-    if (!clavesAlLado(esquema, combinacion, contexto, errores)) return cualquiera;
     const nulas = Array.isArray(variantes) ? variantes.filter((v) => v?.type === 'null') : [];
     const resto = Array.isArray(variantes) ? variantes.filter((v) => v?.type !== 'null') : [];
     if (resto.length !== 1) {
@@ -568,16 +588,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
     return conNulo(tipo, nulas.length > 0);
   }
   if (esquema.allOf !== undefined) {
-    if (!clavesAlLado(esquema, 'allOf', contexto, errores)) return cualquiera;
     if (!Array.isArray(esquema.allOf) || esquema.allOf.length !== 1) {
       errores.push(`${contexto}: allOf solo se acepta con un esquema`);
       return cualquiera;
     }
     return leerTipo(contrato, esquema.allOf[0], contexto, errores, profundidad + 1);
-  }
-  if (esquema.const !== undefined) {
-    errores.push(`${contexto}: const no soportado: el catálogo no lo traduce`);
-    return cualquiera;
   }
   const soloNull = Array.isArray(esquema.type)
     ? esquema.type.length > 0 && esquema.type.every((t) => t === 'null')
@@ -655,12 +670,16 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
         adicionales !== null && typeof adicionales === 'object'
           ? leerTipo(contrato, adicionales, `${contexto}{}`, errores, profundidad + 1)
           : cualquiera;
-      // Las claves permitidas, si `propertyNames` las enumera.
-      const claves = textosDelEnum(
-        resolverEsquema(contrato, esquema.propertyNames, `${contexto} propertyNames`, errores),
-        `${contexto} propertyNames`,
-        errores,
-      );
+      // Las claves permitidas, si `propertyNames` las enumera. De `propertyNames` el catálogo solo lee el `enum`:
+      // un `const` o una combinación darían un mapa que acepta cualquier clave, así que son un error.
+      const contextoDeClaves = `${contexto} propertyNames`;
+      const nombres = resolverEsquema(contrato, esquema.propertyNames, contextoDeClaves, errores);
+      for (const clave of ['const', 'anyOf', 'oneOf', 'allOf']) {
+        if (nombres?.[clave] !== undefined) {
+          errores.push(`${contextoDeClaves}: ${clave} no soportado: el catálogo solo lee el enum de propertyNames`);
+        }
+      }
+      const claves = textosDelEnum(nombres, contextoDeClaves, errores);
       return conNulo(claves === undefined ? { t: 'mapa', de } : { t: 'mapa', de, claves }, anulable);
     }
     default:
@@ -703,15 +722,17 @@ function leerEsquemas(contrato, errores) {
   /** @type {Record<string, Esquema>} */
   const modelos = {};
   for (const nombre of Object.keys(esquemas).sort()) {
-    if (!esModelo(esquemas[nombre])) continue;
-    const problema = conAdicionales(esquemas[nombre]);
-    if (problema) {
-      errores.push(`esquema ${nombre}: ${problema}`);
-      continue;
-    }
+    const esquema = esquemas[nombre];
+    if (!esModelo(esquema)) continue;
+    // Un modelo se lee con `leerTipo`, como un objeto en línea, para que cumpla las mismas reglas: nada junto a un
+    // `allOf`, `anyOf` u `oneOf`, ni `enum`, ni `const`, ni `properties` con claves adicionales. Un modelo sin
+    // propiedades da un mapa en `leerTipo`; aquí es un modelo vacío.
+    const antes = errores.length;
+    const tipo = leerTipo(contrato, esquema, `esquema ${nombre}`, errores);
+    if (tipo.t !== 'objeto' && errores.length > antes) continue;
     modelos[nombre] = {
-      descripcion: descripcionDe(esquemas[nombre]),
-      propiedades: leerPropiedades(contrato, esquemas[nombre], `esquema ${nombre}`, errores),
+      descripcion: descripcionDe(esquema),
+      propiedades: tipo.t === 'objeto' ? tipo.propiedades : {},
     };
   }
   return modelos;
@@ -771,6 +792,14 @@ function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
   if (esquema.type !== 'object') {
     errores.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
     return [];
+  }
+  // Un cuerpo en línea cumple las reglas de un objeto en línea; el de un `$ref` a un modelo lo revisa `leerEsquemas`.
+  if (typeof crudo.$ref !== 'string') {
+    if (!composicionSoportada(esquema, `${id} cuerpo`, errores)) return [];
+    if (esquema.enum !== undefined) {
+      errores.push(`${id} cuerpo: enum en línea con type "object": el catálogo solo traduce enums en línea de texto`);
+      return [];
+    }
   }
   const propiedades = Object.keys(esquema.properties ?? {}).sort();
   for (const nombre of propiedades) {

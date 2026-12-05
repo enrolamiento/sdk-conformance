@@ -207,11 +207,18 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
   línea donde se lo nombra. Un objeto con `properties` que además admite otras claves (un esquema o `true` explícito
   en `additionalProperties`) es un error: el catálogo no tiene un tipo que dé las dos cosas, y no las pierde en
   silencio. `additionalProperties: false` sí se acepta; en un objeto con `properties`, no traer
-  `additionalProperties` se trata como `false`: el objeto da solo sus propiedades.
+  `additionalProperties` se trata como `false`: el objeto da solo sus propiedades. Un modelo se lee como un objeto
+  en línea y cumple las mismas reglas (abajo): un `allOf`, `anyOf`, `oneOf`, `enum` o `const` junto a sus
+  `properties` es un error. El catálogo no combina esquemas: la herencia con `allOf` de un modelo base no se
+  traduce.
 
-El esquema del cuerpo de una operación (del que salen `enCuerpo` y sus `parametros`) y el `propertyNames` de un mapa
-no son tipos del catálogo, pero cumplen las mismas reglas de las claves junto a un `$ref` (abajo) y de
-`additionalProperties`. El del cuerpo tiene que ser `"type": "object"`; sus propiedades son tipos como los demás.
+El esquema del cuerpo de una operación, del que salen `enCuerpo` y sus `parametros`, no es un tipo del catálogo,
+pero cumple las mismas reglas: tiene que ser `"type": "object"`; si es un `$ref`, a un modelo, que cumple las
+reglas de los modelos; si está en línea, las de un objeto en línea (las claves junto a una combinación, `enum`,
+`const` y `additionalProperties`). Sus propiedades son tipos como los demás.
+
+Del `propertyNames` de un mapa el catálogo solo lee el `enum` (ver `claves`, abajo). Cumple la regla de las claves
+junto a un `$ref`, y un `const`, `anyOf`, `oneOf` o `allOf` en él es un error: el mapa aceptaría cualquier clave.
 
 Toda `descripcion` del catálogo está siempre: es un texto o `null`, nunca falta.
 
@@ -233,7 +240,8 @@ Un **tipo** es uno de:
 - `{"t": "ref", "nombre"}`: un modelo de `esquemas`. `{"t": "enum", "nombre"}`: uno de `enums`.
 - `{"t": "lista", "de": <tipo>}` o `{"t": "mapa", "de": <tipo>}` (un objeto con `additionalProperties`). Un mapa
   cuyo `propertyNames` enumera sus claves trae además `"claves": [...]`, en el orden del contrato
-  (`Estadisticas.PorEstado`); como en `valores`, sin `null` y con al menos una.
+  (`Estadisticas.PorEstado`); como en `valores`, sin `null` y con al menos una. Sin `enum` en `propertyNames`, el
+  mapa no trae `claves`.
 - `{"t": "objeto", "propiedades": {…}}`: un objeto en línea, con propiedades como las de `esquemas`.
 
 `const` no se traduce: un esquema con `const` es un error. `"type": "null"` o `"type": ["null"]`, solos, también:
