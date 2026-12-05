@@ -241,8 +241,9 @@ Todos llevan `"anulable": true` cuando el valor puede ser `null`. Un esquema es 
   el de ese esquema, con su `anulable`. Una rama `{"type": "null"}` en `allOf` no hace anulable nada: es el error de
   `type` null solo;
 - es un `$ref` a un enum o a un modelo, y el esquema nombrado es anulable por la primera regla. Un `$ref` a otro
-  esquema da el tipo de ese esquema, con su `anulable`. Para el tipo, las claves junto a un `$ref` (como
-  `nullable`) no se leen.
+  esquema da el tipo de ese esquema, con su `anulable`. Junto a un `$ref` solo se aceptan `description`,
+  `default`, `example` y `examples`, que no cambian el tipo; cualquier otra clave (`type`, `nullable`, `enum`, …) es
+  un error, porque el catálogo la ignoraría.
 
 Un `null` en `enum` no hace anulable nada: es un error si el esquema no lo es (ver los enums de texto, arriba).
 

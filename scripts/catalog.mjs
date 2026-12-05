@@ -22,6 +22,11 @@ const METODOS = ['get', 'post', 'put', 'delete'];
 /** Un identificador que sirve en todos los lenguajes de los SDK (sin `$`, que es solo de JavaScript). */
 const IDENTIFICADOR = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ESQUEMAS = '#/components/schemas/';
+/**
+ * Las claves que pueden ir junto a un `$ref` de un esquema: no cambian el tipo. Cualquier otra (`type`, `nullable`,
+ * `enum`, …) el catálogo la ignoraría, así que es un error.
+ */
+const JUNTO_A_REF = new Set(['$ref', 'description', 'default', 'example', 'examples']);
 
 /**
  * @typedef {{ t: 'texto', valores?: string[], anulable?: true }
@@ -487,6 +492,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   const conNulo = (tipo, anulable) => (anulable ? { ...tipo, anulable: true } : tipo);
 
   if (typeof esquema.$ref === 'string') {
+    const ignoradas = Object.keys(esquema).filter((clave) => !JUNTO_A_REF.has(clave)).sort();
+    if (ignoradas.length > 0) {
+      errores.push(`${contexto}: $ref con claves al lado que el catálogo ignoraría: ${ignoradas.join(', ')}`);
+      return cualquiera;
+    }
     if (!esquema.$ref.startsWith(ESQUEMAS)) {
       return leerTipo(contrato, resolver(contrato, esquema, contexto, errores), contexto, errores, profundidad + 1);
     }

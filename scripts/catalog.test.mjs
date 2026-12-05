@@ -279,6 +279,33 @@ test('un $ref a un esquema que no existe hace fallar el catálogo con un error q
   assert.throws(() => catalogo(contrato), /#\/components\/schemas\/RangosPorEstado no existe/);
 });
 
+test('un $ref con claves al lado que no son description, default, example ni examples hace fallar el catálogo', () => {
+  const ref = '#/components/schemas/RangosPorEstado';
+  for (const [extra, claves] of [
+    [{ nullable: true }, 'nullable'],
+    [{ type: ['object', 'null'] }, 'type'],
+    [{ enum: ['a'], nullable: true, description: 'd' }, 'enum, nullable'],
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.ConRef = { type: 'object', properties: { r: { $ref: ref, ...extra } } };
+    assert.throws(
+      () => catalogo(contrato),
+      new RegExp(`esquema ConRef\\.r: \\$ref con claves al lado que el catálogo ignoraría: ${claves}(?:\n|$)`),
+      JSON.stringify(extra),
+    );
+  }
+  const permitidas = structuredClone(CONTRATO);
+  permitidas.components.schemas.ConRef = {
+    type: 'object',
+    properties: { r: { $ref: ref, description: 'd', default: null, example: {}, examples: [{}] } },
+  };
+  assert.deepEqual(catalogo(permitidas).esquemas.ConRef.propiedades.r, {
+    tipo: { t: 'ref', nombre: 'RangosPorEstado' },
+    requerido: false,
+    descripcion: 'd',
+  });
+});
+
 test('un modelo con properties y un esquema en additionalProperties hace fallar el catálogo', () => {
   const contrato = structuredClone(CONTRATO);
   contrato.components.schemas.ConExtras = {
