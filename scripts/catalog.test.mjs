@@ -306,6 +306,163 @@ test('un $ref con claves al lado que no son description, default, example ni exa
   });
 });
 
+const RUTA_DESCARGAR = '/v1/caf/{rut}/descargar/{tipoDocumento}/{cantidad}';
+
+/** El contrato con otro esquema de cuerpo en caf_v1_descargar. @param {any} esquema */
+const conCuerpo = (esquema) => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.paths[RUTA_DESCARGAR].post.requestBody.content['application/json'].schema = esquema;
+  return contrato;
+};
+
+test('el esquema del cuerpo cumple las reglas de additionalProperties y de las claves junto a un $ref', () => {
+  const propiedades = { Contrasenna: { type: 'string' }, Data: { type: 'string' } };
+  for (const [adicionales, cuales] of [
+    [true, 'additionalProperties: true'],
+    [{ type: 'string' }, 'un esquema en additionalProperties'],
+  ]) {
+    assert.throws(
+      () => catalogo(conCuerpo({ type: 'object', properties: propiedades, additionalProperties: adicionales })),
+      new RegExp(`caf_v1_descargar cuerpo: tiene properties y ${cuales}`),
+      JSON.stringify(adicionales),
+    );
+  }
+  for (const [extra, claves] of [
+    [{ nullable: true }, 'nullable'],
+    [{ required: ['Data'] }, 'required'],
+  ]) {
+    assert.throws(
+      () => catalogo(conCuerpo({ $ref: '#/components/schemas/Certificado', ...extra })),
+      new RegExp(`caf_v1_descargar cuerpo: \\$ref con claves al lado que el catálogo ignoraría: ${claves}(?:\n|$)`),
+      JSON.stringify(extra),
+    );
+  }
+  // Un cuerpo en línea sin claves adicionales sigue igual que con el $ref.
+  const enLinea = catalogo(conCuerpo({ type: 'object', properties: propiedades, additionalProperties: false }));
+  const op = enLinea.operaciones.find((o) => o.id === 'caf_v1_descargar');
+  assert.deepEqual(op.enCuerpo, ['Contrasenna', 'Data']);
+});
+
+test('propertyNames cumple la regla de las claves junto a un $ref', () => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.components.schemas.Claves = { type: 'string', enum: ['a', 'b'] };
+  contrato.components.schemas.ConMapa = {
+    type: 'object',
+    properties: {
+      m: {
+        type: 'object',
+        additionalProperties: { type: 'integer' },
+        propertyNames: { $ref: '#/components/schemas/Claves', enum: ['a'] },
+      },
+    },
+  };
+  assert.throws(
+    () => catalogo(contrato),
+    /esquema ConMapa\.m propertyNames: \$ref con claves al lado que el catálogo ignoraría: enum(?:\n|$)/,
+  );
+});
+
+test('un esquema que admite null con un enum sin null hace fallar el catálogo', () => {
+  for (const a of [
+    { type: ['string', 'null'], enum: ['x'] },
+    { type: 'string', nullable: true, enum: ['x'] },
+    { type: ['string', 'null'], enum: [] },
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.NuloSinEnum = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema NuloSinEnum\.a: el esquema admite null, pero su enum no trae null/,
+      JSON.stringify(a),
+    );
+  }
+});
+
+test('un enum con x-enum-varnames que admite null hace fallar el catálogo', () => {
+  for (const extra of [{ type: ['integer', 'null'] }, { type: 'integer', nullable: true }]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.EnumAnulable = { ...extra, enum: [1, 2], 'x-enum-varnames': ['Uno', 'Dos'] };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema EnumAnulable: un enum con x-enum-varnames no admite null/,
+      JSON.stringify(extra),
+    );
+  }
+});
+
+test('anyOf, oneOf y allOf solo aceptan al lado description, default, example y examples', () => {
+  for (const [a, combinacion, claves] of [
+    [{ anyOf: [{ type: 'string' }, { type: 'null' }], nullable: true }, 'anyOf', 'nullable'],
+    [{ oneOf: [{ type: 'string' }], type: ['string', 'null'] }, 'oneOf', 'type'],
+    [{ allOf: [{ type: 'string' }], nullable: true, enum: ['x', null] }, 'allOf', 'enum, nullable'],
+    [{ anyOf: [{ type: 'string' }], oneOf: [{ type: 'string' }] }, 'anyOf', 'oneOf'],
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.ConCombinacion = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      new RegExp(`ConCombinacion\\.a: ${combinacion} con claves al lado que el catálogo ignoraría: ${claves}(?:\n|$)`),
+      JSON.stringify(a),
+    );
+  }
+  const permitidas = structuredClone(CONTRATO);
+  permitidas.components.schemas.ConCombinacion = {
+    type: 'object',
+    properties: {
+      a: {
+        anyOf: [{ type: 'string' }, { type: 'null' }],
+        description: 'd',
+        default: null,
+        example: 'x',
+        examples: ['x'],
+      },
+    },
+  };
+  assert.deepEqual(catalogo(permitidas).esquemas.ConCombinacion.propiedades.a.tipo, { t: 'texto', anulable: true });
+});
+
+test('type null solo, como texto o como lista, hace fallar el catálogo antes que su enum', () => {
+  for (const a of [
+    { type: 'null' },
+    { type: ['null'] },
+    { type: 'null', enum: [null] },
+    { type: ['null'], enum: [null] },
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.SoloNull = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema SoloNull\.a: type null solo, fuera de un anyOf(?:\n|$)/,
+      JSON.stringify(a),
+    );
+  }
+});
+
+test('const hace fallar el catálogo', () => {
+  for (const a of [{ type: 'string', const: 'x' }, { const: 1 }]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.ConConst = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema ConConst\.a: const no soportado/,
+      JSON.stringify(a),
+    );
+  }
+});
+
+test('un enum junto a properties y sin type dice que falta type, no type "object"', () => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.components.schemas.ConEnumYPropiedades = {
+    type: 'object',
+    properties: { a: { properties: { b: { type: 'string' } }, enum: [{ b: 'x' }] } },
+  };
+  assert.throws(() => catalogo(contrato), (error) => {
+    assert.match(error.message, /esquema ConEnumYPropiedades\.a: enum sin type/);
+    assert.doesNotMatch(error.message, /type "object"/);
+    return true;
+  });
+});
+
 test('un modelo con properties y un esquema en additionalProperties hace fallar el catálogo', () => {
   const contrato = structuredClone(CONTRATO);
   contrato.components.schemas.ConExtras = {
@@ -375,7 +532,6 @@ test('properties con additionalProperties: true hace fallar el catálogo, en un 
 test('un enum en línea sin ningún texto (vacío, o solo null en un esquema anulable) hace fallar el catálogo', () => {
   for (const [type, enumerado] of [
     ['string', []],
-    [['string', 'null'], []],
     [['string', 'null'], [null]],
   ]) {
     const contrato = structuredClone(CONTRATO);

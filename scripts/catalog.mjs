@@ -23,10 +23,10 @@ const METODOS = ['get', 'post', 'put', 'delete'];
 const IDENTIFICADOR = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ESQUEMAS = '#/components/schemas/';
 /**
- * Las claves que pueden ir junto a un `$ref` de un esquema: no cambian el tipo. Cualquier otra (`type`, `nullable`,
- * `enum`, …) el catálogo la ignoraría, así que es un error.
+ * Las claves que pueden ir junto a un `$ref`, un `anyOf`, un `oneOf` o un `allOf` de un esquema: no cambian el tipo.
+ * Cualquier otra (`type`, `nullable`, `enum`, …) el catálogo la ignoraría, así que es un error (`clavesAlLado`).
  */
-const JUNTO_A_REF = new Set(['$ref', 'description', 'default', 'example', 'examples']);
+const JUNTO_A_REF = new Set(['description', 'default', 'example', 'examples']);
 
 /**
  * @typedef {{ t: 'texto', valores?: string[], anulable?: true }
@@ -141,14 +141,18 @@ function ordenarClaves(valor) {
 
 /**
  * Sigue un `$ref` local (`#/...`) hasta el objeto que nombra. Devuelve `undefined` y anota el error si no existe.
+ * `revisar`, si viene, mira cada objeto con `$ref` antes de seguirlo: si devuelve `false`, se detiene ahí y devuelve
+ * `undefined` (el error lo anota `revisar`).
  * @param {any} contrato
  * @param {any} valor
  * @param {string} contexto para el mensaje de error
  * @param {string[]} errores
+ * @param {(valor: any) => boolean} [revisar]
  * @returns {any}
  */
-function resolver(contrato, valor, contexto, errores) {
+function resolver(contrato, valor, contexto, errores, revisar) {
   for (let saltos = 0; valor && typeof valor.$ref === 'string'; saltos++) {
+    if (revisar && !revisar(valor)) return undefined;
     const ref = valor.$ref;
     if (!ref.startsWith('#/') || saltos > 20) {
       errores.push(`${contexto}: no se puede resolver ${ref}`);
@@ -168,6 +172,47 @@ function resolver(contrato, valor, contexto, errores) {
     }
   }
   return valor;
+}
+
+/**
+ * Anota un error si el esquema trae, junto a `propia` (`$ref`, `anyOf`, `oneOf` o `allOf`), claves que el catálogo
+ * ignoraría: todas menos las de `JUNTO_A_REF`. Devuelve si el esquema está bien.
+ * @param {any} esquema
+ * @param {string} propia
+ * @param {string} contexto
+ * @param {string[]} errores
+ * @returns {boolean}
+ */
+function clavesAlLado(esquema, propia, contexto, errores) {
+  const ignoradas = Object.keys(esquema)
+    .filter((clave) => clave !== propia && !JUNTO_A_REF.has(clave))
+    .sort();
+  if (ignoradas.length === 0) return true;
+  errores.push(`${contexto}: ${propia} con claves al lado que el catálogo ignoraría: ${ignoradas.join(', ')}`);
+  return false;
+}
+
+/**
+ * Resuelve un esquema que el catálogo lee sin pasar por `leerTipo` (el del cuerpo, un `propertyNames`) con las mismas
+ * reglas: ningún `$ref` del camino con claves al lado que el catálogo ignoraría (`clavesAlLado`), y, si el esquema
+ * está en línea, no `properties` junto a claves adicionales (`conAdicionales`; el de un modelo con nombre lo revisa
+ * `leerEsquemas`). Devuelve `undefined` y anota el error si no se cumplen.
+ * @param {any} contrato
+ * @param {any} valor
+ * @param {string} contexto
+ * @param {string[]} errores
+ * @returns {any}
+ */
+function resolverEsquema(contrato, valor, contexto, errores) {
+  const esquema = resolver(contrato, valor, contexto, errores, (v) => clavesAlLado(v, '$ref', contexto, errores));
+  if (typeof valor?.$ref !== 'string') {
+    const problema = conAdicionales(esquema);
+    if (problema) {
+      errores.push(`${contexto}: ${problema}`);
+      return undefined;
+    }
+  }
+  return esquema;
 }
 
 /**
@@ -360,7 +405,7 @@ function leerParametros(contrato, id, parametros, quitados, enCabecera, requestB
   }
   if (requestBody !== undefined && delCuerpo.length > 0) {
     const cuerpo = resolver(contrato, requestBody, id, []);
-    const esquema = resolver(contrato, cuerpo?.content?.['application/json']?.schema, id, []);
+    const esquema = resolverEsquema(contrato, cuerpo?.content?.['application/json']?.schema, `${id} cuerpo`, []);
     const obligatorio = cuerpo?.required === true;
     const requeridas = Array.isArray(esquema?.required) ? esquema.required : [];
     for (const nombre of delCuerpo) {
@@ -492,13 +537,10 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   const conNulo = (tipo, anulable) => (anulable ? { ...tipo, anulable: true } : tipo);
 
   if (typeof esquema.$ref === 'string') {
-    const ignoradas = Object.keys(esquema).filter((clave) => !JUNTO_A_REF.has(clave)).sort();
-    if (ignoradas.length > 0) {
-      errores.push(`${contexto}: $ref con claves al lado que el catálogo ignoraría: ${ignoradas.join(', ')}`);
-      return cualquiera;
-    }
+    if (!clavesAlLado(esquema, '$ref', contexto, errores)) return cualquiera;
     if (!esquema.$ref.startsWith(ESQUEMAS)) {
-      return leerTipo(contrato, resolver(contrato, esquema, contexto, errores), contexto, errores, profundidad + 1);
+      const destino = resolverEsquema(contrato, esquema, contexto, errores);
+      return destino === undefined ? cualquiera : leerTipo(contrato, destino, contexto, errores, profundidad + 1);
     }
     const nombre = esquema.$ref.slice(ESQUEMAS.length).replaceAll('~1', '/').replaceAll('~0', '~');
     const nombrado = contrato?.components?.schemas?.[nombre];
@@ -506,7 +548,8 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
       errores.push(`${contexto}: ${esquema.$ref} no existe`);
       return cualquiera;
     }
-    if (nombrado?.['x-enum-varnames'] !== undefined) return conNulo({ t: 'enum', nombre }, esAnulable(nombrado));
+    // Un enum con `x-enum-varnames` nunca es anulable (`leerEnums`); un modelo sí puede serlo.
+    if (nombrado?.['x-enum-varnames'] !== undefined) return { t: 'enum', nombre };
     if (esModelo(nombrado)) return conNulo({ t: 'ref', nombre }, esAnulable(nombrado));
     return leerTipo(contrato, nombrado, `${contexto} (${nombre})`, errores, profundidad + 1);
   }
@@ -514,6 +557,7 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   for (const combinacion of ['anyOf', 'oneOf']) {
     const variantes = esquema[combinacion];
     if (variantes === undefined) continue;
+    if (!clavesAlLado(esquema, combinacion, contexto, errores)) return cualquiera;
     const nulas = Array.isArray(variantes) ? variantes.filter((v) => v?.type === 'null') : [];
     const resto = Array.isArray(variantes) ? variantes.filter((v) => v?.type !== 'null') : [];
     if (resto.length !== 1) {
@@ -521,14 +565,26 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
       return cualquiera;
     }
     const tipo = leerTipo(contrato, resto[0], contexto, errores, profundidad + 1);
-    return conNulo(tipo, nulas.length > 0 || esAnulable(esquema));
+    return conNulo(tipo, nulas.length > 0);
   }
   if (esquema.allOf !== undefined) {
+    if (!clavesAlLado(esquema, 'allOf', contexto, errores)) return cualquiera;
     if (!Array.isArray(esquema.allOf) || esquema.allOf.length !== 1) {
       errores.push(`${contexto}: allOf solo se acepta con un esquema`);
       return cualquiera;
     }
-    return conNulo(leerTipo(contrato, esquema.allOf[0], contexto, errores, profundidad + 1), esAnulable(esquema));
+    return leerTipo(contrato, esquema.allOf[0], contexto, errores, profundidad + 1);
+  }
+  if (esquema.const !== undefined) {
+    errores.push(`${contexto}: const no soportado: el catálogo no lo traduce`);
+    return cualquiera;
+  }
+  const soloNull = Array.isArray(esquema.type)
+    ? esquema.type.length > 0 && esquema.type.every((t) => t === 'null')
+    : esquema.type === 'null';
+  if (soloNull) {
+    errores.push(`${contexto}: type null solo, fuera de un anyOf`);
+    return cualquiera;
   }
 
   const anulable = esAnulable(esquema);
@@ -542,16 +598,22 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   // Sin `type`: un objeto si trae propiedades; si no, cualquier valor.
   const tipo = tipos[0] ?? (esquema.properties !== undefined ? 'object' : undefined);
   if (esquema.enum !== undefined) {
-    // En OpenAPI 3.1 (JSON Schema 2020-12) se cumplen `type` y `enum` a la vez: un `null` del enum solo vale si el
-    // esquema admite null. Y el catálogo solo traduce enums en línea de texto; los demás van con `x-enum-varnames`.
-    if (esquema.type === undefined && tipo === undefined) {
+    // En OpenAPI 3.1 (JSON Schema 2020-12) se cumplen `type` y `enum` a la vez: el valor puede ser null solo si el
+    // esquema admite null y el enum lo trae; con uno solo de los dos, es un error. Y el catálogo solo traduce enums
+    // en línea de texto; los demás van con `x-enum-varnames`.
+    if (esquema.type === undefined) {
       errores.push(`${contexto}: enum sin type: el catálogo no sabe de qué tipo son sus valores`);
       return cualquiera;
     }
-    if (Array.isArray(esquema.enum) && esquema.enum.includes(null) && !anulable) {
+    const nuloEnEnum = Array.isArray(esquema.enum) && esquema.enum.includes(null);
+    if (nuloEnEnum && !anulable) {
       errores.push(
         `${contexto}: el enum trae null, pero el esquema no admite null (ni null en type ni nullable: true)`,
       );
+      return cualquiera;
+    }
+    if (anulable && Array.isArray(esquema.enum) && !nuloEnEnum) {
+      errores.push(`${contexto}: el esquema admite null, pero su enum no trae null, así que null nunca es válido`);
       return cualquiera;
     }
     if (tipo !== undefined && tipo !== 'string') {
@@ -563,7 +625,6 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   }
   switch (tipo) {
     case undefined:
-      if (esquema.type === 'null') errores.push(`${contexto}: type null solo, fuera de un anyOf`);
       return cualquiera;
     case 'string': {
       // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos. El `null` de un
@@ -596,7 +657,7 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
           : cualquiera;
       // Las claves permitidas, si `propertyNames` las enumera.
       const claves = textosDelEnum(
-        resolver(contrato, esquema.propertyNames, contexto, errores),
+        resolverEsquema(contrato, esquema.propertyNames, `${contexto} propertyNames`, errores),
         `${contexto} propertyNames`,
         errores,
       );
@@ -705,7 +766,7 @@ function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
     if (cuerpo) errores.push(`${id}: el cuerpo no es application/json`);
     return [];
   }
-  const esquema = resolver(contrato, crudo, id, errores);
+  const esquema = resolverEsquema(contrato, crudo, `${id} cuerpo`, errores);
   if (!esquema) return [];
   if (esquema.type !== 'object') {
     errores.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
@@ -801,6 +862,13 @@ function leerEnums(contrato, errores) {
     }
     if (valores.length === 0) {
       errores.push(`esquema ${nombre}: enum no tiene valores`);
+      continue;
+    }
+    if (esAnulable(esquema)) {
+      errores.push(
+        `esquema ${nombre}: un enum con x-enum-varnames no admite null (ni null en type ni nullable: true); un valor ` +
+          'que puede ser null se escribe con anyOf de su $ref y {"type": "null"}',
+      );
       continue;
     }
     const malNombrados = nombres.filter((n, i) => typeof n !== 'string' || !IDENTIFICADOR.test(n) || nombres.indexOf(n) !== i);
