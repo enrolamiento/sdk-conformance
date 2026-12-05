@@ -289,6 +289,70 @@ test('un modelo con properties y un esquema en additionalProperties hace fallar 
   assert.throws(() => catalogo(contrato), /esquema ConExtras: tiene properties y un esquema en additionalProperties/);
 });
 
+test('un null en un enum de texto en línea da el tipo anulable, aunque type no traiga null', () => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.components.schemas.ConEnumNulo = {
+    type: 'object',
+    properties: {
+      a: { type: 'string', enum: ['x', null, 'y'] },
+      b: { type: ['string', 'null'], enum: ['x', null] },
+      c: { type: 'string', enum: ['x'] },
+    },
+  };
+  const { propiedades } = catalogo(contrato).esquemas.ConEnumNulo;
+  assert.deepEqual(propiedades.a.tipo, { t: 'texto', valores: ['x', 'y'], anulable: true });
+  assert.deepEqual(propiedades.b.tipo, { t: 'texto', valores: ['x'], anulable: true });
+  assert.deepEqual(propiedades.c.tipo, { t: 'texto', valores: ['x'] });
+});
+
+test('properties con additionalProperties: true hace fallar el catálogo, en un modelo y en línea', () => {
+  const modelo = structuredClone(CONTRATO);
+  modelo.components.schemas.ConExtras = {
+    type: 'object',
+    properties: { a: { type: 'string' } },
+    additionalProperties: true,
+  };
+  assert.throws(() => catalogo(modelo), /esquema ConExtras: tiene properties y additionalProperties: true/);
+
+  const enLinea = structuredClone(CONTRATO);
+  enLinea.components.schemas.ConObjeto = {
+    type: 'object',
+    properties: { o: { type: 'object', properties: { a: { type: 'string' } }, additionalProperties: true } },
+  };
+  assert.throws(() => catalogo(enLinea), /esquema ConObjeto\.o: tiene properties y additionalProperties: true/);
+
+  const sinExtras = structuredClone(CONTRATO);
+  sinExtras.components.schemas.SinExtras = {
+    type: 'object',
+    properties: { a: { type: 'string' } },
+    additionalProperties: false,
+  };
+  assert.deepEqual(Object.keys(catalogo(sinExtras).esquemas.SinExtras.propiedades), ['a']);
+});
+
+test('un enum en línea sin ningún texto (solo null, o vacío) hace fallar el catálogo', () => {
+  for (const enumerado of [[null], []]) {
+    for (const type of ['string', ['string', 'null']]) {
+      const contrato = structuredClone(CONTRATO);
+      contrato.components.schemas.SoloNulo = { type: 'object', properties: { a: { type, enum: enumerado } } };
+      assert.throws(
+        () => catalogo(contrato),
+        /esquema SoloNulo\.a: el enum en línea no tiene ningún valor de texto/,
+        `${JSON.stringify(type)} con enum ${JSON.stringify(enumerado)}`,
+      );
+    }
+  }
+  const claves = structuredClone(CONTRATO);
+  claves.components.schemas.MapaSinClaves = {
+    type: 'object',
+    properties: { m: { type: 'object', additionalProperties: { type: 'integer' }, propertyNames: { enum: [null] } } },
+  };
+  assert.throws(
+    () => catalogo(claves),
+    /esquema MapaSinClaves\.m propertyNames: el enum en línea no tiene ningún valor de texto/,
+  );
+});
+
 test('dos métodos que solo difieren en la convención de nombres chocan', () => {
   const contrato = structuredClone(CONTRATO);
   const ruta = '/v1/caf/{rut}/detalle-folios/{tipoDocumento}/{folioInicial}/{folioFinal}';

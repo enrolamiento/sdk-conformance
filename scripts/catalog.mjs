@@ -400,8 +400,8 @@ function descripcionDe(objeto) {
 /**
  * Si un esquema de `components.schemas` es un modelo: un objeto con propiedades, o un objeto sin propiedades ni
  * `additionalProperties`. Un modelo va en `esquemas` y se nombra con `ref`; un esquema que no lo es (un texto, un
- * mapa) se escribe en línea donde se lo nombra. Un modelo con un esquema en `additionalProperties` es un error
- * (`conAdicionales`).
+ * mapa) se escribe en línea donde se lo nombra. Un modelo con un esquema o `true` en `additionalProperties` es un
+ * error (`conAdicionales`).
  * @param {any} esquema
  */
 function esModelo(esquema) {
@@ -413,18 +413,27 @@ function esModelo(esquema) {
 }
 
 /**
- * Si un objeto trae `properties` y además un esquema en `additionalProperties`: el catálogo no tiene un tipo que dé
- * las dos cosas, así que lo rechaza en vez de perder las claves adicionales.
+ * Si un objeto trae `properties` y además admite claves adicionales (un esquema o `true` en `additionalProperties`):
+ * el catálogo no tiene un tipo que dé las dos cosas, así que lo rechaza en vez de perder las claves adicionales.
+ * Devuelve el error, sin el contexto, o `undefined` si el esquema no tiene ese problema.
  * @param {any} esquema
+ * @returns {string | undefined}
  */
 function conAdicionales(esquema) {
-  const adicionales = esquema?.additionalProperties;
-  return esquema?.properties !== undefined && adicionales !== null && typeof adicionales === 'object';
+  if (esquema?.properties === undefined) return undefined;
+  const adicionales = esquema.additionalProperties;
+  const cuales =
+    adicionales === true
+      ? 'additionalProperties: true'
+      : adicionales !== null && typeof adicionales === 'object'
+        ? 'un esquema en additionalProperties'
+        : undefined;
+  return cuales && `tiene properties y ${cuales}, y el catálogo no sabe dar las dos`;
 }
 
 /**
  * Los textos de un `enum` en línea, en el orden del contrato y sin `null`; `undefined` si el esquema no trae `enum`.
- * Anota un error si alguno no es un texto.
+ * Anota un error si alguno no es un texto o si no queda ninguno (`enum: [null]` o `enum: []`).
  * @param {any} esquema
  * @param {string} contexto
  * @param {string[]} errores
@@ -435,6 +444,10 @@ function textosDelEnum(esquema, contexto, errores) {
   const valores = Array.isArray(esquema.enum) ? esquema.enum.filter((v) => v !== null) : undefined;
   if (valores === undefined || !valores.every((v) => typeof v === 'string')) {
     errores.push(`${contexto}: el enum en línea tiene valores que no son textos`);
+    return undefined;
+  }
+  if (valores.length === 0) {
+    errores.push(`${contexto}: el enum en línea no tiene ningún valor de texto`);
     return undefined;
   }
   return valores;
@@ -523,9 +536,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
       if (esquema.type === 'null') errores.push(`${contexto}: type null solo, fuera de un anyOf`);
       return cualquiera;
     case 'string': {
-      // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos.
+      // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos. Un `null` en el
+      // enum no va en `valores`: hace anulable el tipo, aunque `type` no traiga `null`.
       const valores = textosDelEnum(esquema, contexto, errores);
-      return conNulo(valores === undefined ? { t: 'texto' } : { t: 'texto', valores }, anulable);
+      const nuloEnEnum = Array.isArray(esquema.enum) && esquema.enum.includes(null);
+      return conNulo(valores === undefined ? { t: 'texto' } : { t: 'texto', valores }, anulable || nuloEnEnum);
     }
     case 'integer':
       return conNulo({ t: 'entero' }, anulable);
@@ -537,8 +552,9 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
       return conNulo({ t: 'lista', de: leerTipo(contrato, esquema.items, `${contexto}[]`, errores, profundidad + 1) }, anulable);
     case 'object': {
       const adicionales = esquema.additionalProperties;
-      if (conAdicionales(esquema)) {
-        errores.push(`${contexto}: tiene properties y un esquema en additionalProperties, y el catálogo no sabe dar las dos`);
+      const problema = conAdicionales(esquema);
+      if (problema) {
+        errores.push(`${contexto}: ${problema}`);
         return cualquiera;
       }
       if (esquema.properties !== undefined) {
@@ -598,8 +614,9 @@ function leerEsquemas(contrato, errores) {
   const modelos = {};
   for (const nombre of Object.keys(esquemas).sort()) {
     if (!esModelo(esquemas[nombre])) continue;
-    if (conAdicionales(esquemas[nombre])) {
-      errores.push(`esquema ${nombre}: tiene properties y un esquema en additionalProperties, y el catálogo no sabe dar las dos`);
+    const problema = conAdicionales(esquemas[nombre]);
+    if (problema) {
+      errores.push(`esquema ${nombre}: ${problema}`);
       continue;
     }
     modelos[nombre] = {
