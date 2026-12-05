@@ -1,0 +1,728 @@
+// Catálogo neutro de operaciones: lee un contrato OpenAPI (openapi.json) y escribe en stdout un JSON, independiente
+// del lenguaje, con lo que un generador de SDK necesita saber de cada operación, de los enums y de los esquemas. El
+// formato está en el README («El catálogo»). Lo consumen los generadores de los SDK que no son el de Node.
+//
+// Uso: node scripts/catalog.mjs <openapi.json> > catalog.json
+//
+// La lectura de las operaciones es la de scripts/generate.mjs del SDK de Node (v0.6.1), que es la referencia: para
+// los campos de su `Operacion` (src/request.ts), el catálogo da lo mismo que su `OPERACIONES`. La salida es
+// determinista: el mismo contrato produce los mismos bytes, en cualquier orden que traiga sus rutas y esquemas.
+
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { OVERRIDES } from './catalog-overrides.mjs';
+
+/** @typedef {import('./catalog-overrides.mjs').Override} Override */
+
+/** Versión del formato del catálogo. Sube si cambia la forma del JSON, con una etiqueta nueva (`catalog-v2`, …). */
+export const FORMATO = 1;
+
+const METODOS = ['get', 'post', 'put', 'delete'];
+/** Un identificador que sirve en todos los lenguajes de los SDK (sin `$`, que es solo de JavaScript). */
+const IDENTIFICADOR = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ESQUEMAS = '#/components/schemas/';
+
+/**
+ * @typedef {{ t: 'texto' | 'entero' | 'numero' | 'booleano' | 'cualquiera', anulable?: true }
+ *   | { t: 'ref' | 'enum', nombre: string, anulable?: true }
+ *   | { t: 'lista' | 'mapa', de: Tipo, anulable?: true }
+ *   | { t: 'objeto', propiedades: Record<string, Propiedad>, anulable?: true }} Tipo
+ */
+
+/**
+ * @typedef {object} Propiedad
+ * @property {Tipo} tipo
+ * @property {boolean} requerido
+ * @property {string | null} descripcion
+ */
+
+/**
+ * @typedef {object} Operacion
+ * @property {string} id
+ * @property {string[]} grupo
+ * @property {string} nombre
+ * @property {string} resumen
+ * @property {'GET' | 'POST' | 'PUT' | 'DELETE'} metodo
+ * @property {string} ruta
+ * @property {string[]} enRuta
+ * @property {string[]} enQuery
+ * @property {Record<string, string>} enCabecera
+ * @property {string[]} enCuerpo
+ * @property {'ninguno' | 'plano'} cuerpo
+ * @property {boolean} idempotente
+ * @property {boolean} irreversible
+ * @property {'no' | 'query' | 'ruta'} ambiente
+ * @property {boolean} ambienteObligatorio
+ * @property {Readonly<Record<string, string>>} queryFija
+ * @property {{ automatico: string[], manual: string[], nunca: string[] }} reintentable
+ * @property {Record<string, Propiedad>} parametros
+ * @property {Tipo | null} respuesta
+ */
+
+/**
+ * @typedef {object} Enum
+ * @property {string} nombre
+ * @property {{ nombre: string, valor: number | string, descripcion: string | null }[]} valores
+ */
+
+/**
+ * @typedef {object} Catalogo
+ * @property {number} formato
+ * @property {string} versionDelContrato
+ * @property {Operacion[]} operaciones
+ * @property {Enum[]} enums
+ * @property {Record<string, { propiedades: Record<string, Propiedad> }>} esquemas
+ */
+
+/**
+ * El catálogo del contrato. Lanza un `Error` que lista todo lo que el contrato tiene y el catálogo no sabe traducir,
+ * con la operación o el esquema de cada problema.
+ * @param {any} contrato el contrato OpenAPI ya parseado
+ * @param {Readonly<Record<string, Override>>} [overrides]
+ * @returns {Catalogo}
+ */
+export function catalogo(contrato, overrides = OVERRIDES) {
+  /** @type {string[]} */
+  const errores = [];
+  const version = contrato?.info?.version;
+  if (typeof version !== 'string' || version === '') errores.push('info.version no es un texto');
+  const operaciones = leerOperaciones(contrato, overrides, errores);
+  const ids = new Set(operaciones.map((op) => op.id));
+  for (const id of Object.keys(overrides).sort()) {
+    if (!ids.has(id)) errores.push(`${id}: el override nombra una operación que no existe en el contrato (o es un alias)`);
+  }
+  const enums = leerEnums(contrato, errores);
+  const esquemas = leerEsquemas(contrato, errores);
+  armarArbol(operaciones, errores);
+  if (errores.length > 0) {
+    throw new Error(`El contrato no se puede catalogar:\n- ${errores.join('\n- ')}`);
+  }
+  return { formato: FORMATO, versionDelContrato: String(version), operaciones, enums, esquemas };
+}
+
+/**
+ * El catálogo como texto: JSON con dos espacios, las claves de todo objeto ordenadas y `\n` al final.
+ * @param {Catalogo} valor
+ * @returns {string}
+ */
+export function serializar(valor) {
+  return `${JSON.stringify(ordenarClaves(valor), null, 2)}\n`;
+}
+
+/**
+ * @param {unknown} valor
+ * @returns {unknown}
+ */
+function ordenarClaves(valor) {
+  if (Array.isArray(valor)) return valor.map(ordenarClaves);
+  if (valor === null || typeof valor !== 'object') return valor;
+  const objeto = /** @type {Record<string, unknown>} */ (valor);
+  return Object.fromEntries(
+    Object.keys(objeto)
+      .sort()
+      .map((clave) => [clave, ordenarClaves(objeto[clave])]),
+  );
+}
+
+/**
+ * Sigue un `$ref` local (`#/...`) hasta el objeto que nombra. Devuelve `undefined` y anota el error si no existe.
+ * @param {any} contrato
+ * @param {any} valor
+ * @param {string} contexto para el mensaje de error
+ * @param {string[]} errores
+ * @returns {any}
+ */
+function resolver(contrato, valor, contexto, errores) {
+  for (let saltos = 0; valor && typeof valor.$ref === 'string'; saltos++) {
+    const ref = valor.$ref;
+    if (!ref.startsWith('#/') || saltos > 20) {
+      errores.push(`${contexto}: no se puede resolver ${ref}`);
+      return undefined;
+    }
+    valor = ref
+      .slice(2)
+      .split('/')
+      .map((/** @type {string} */ parte) => parte.replaceAll('~1', '/').replaceAll('~0', '~'))
+      .reduce(
+        (/** @type {any} */ objeto, /** @type {string} */ clave) => (objeto == null ? undefined : objeto[clave]),
+        contrato,
+      );
+    if (valor === undefined) {
+      errores.push(`${contexto}: ${ref} no existe`);
+      return undefined;
+    }
+  }
+  return valor;
+}
+
+/**
+ * Las operaciones del contrato sin alias, ordenadas por `operationId`.
+ * @param {any} contrato
+ * @param {Readonly<Record<string, Override>>} overrides
+ * @param {string[]} errores
+ * @returns {Operacion[]}
+ */
+function leerOperaciones(contrato, overrides, errores) {
+  /** @type {Operacion[]} */
+  const operaciones = [];
+  for (const [ruta, item] of Object.entries(contrato?.paths ?? {})) {
+    for (const [clave, op] of Object.entries(item ?? {})) {
+      if (!op || typeof op !== 'object' || typeof op.operationId !== 'string') continue;
+      if (op['x-alias-de'] !== undefined) continue;
+      const id = op.operationId;
+      if (!METODOS.includes(clave)) {
+        errores.push(`${id}: método ${clave.toUpperCase()} no soportado`);
+        continue;
+      }
+      const metodo = /** @type {Operacion['metodo']} */ (clave.toUpperCase());
+      const leida = leerOperacion(contrato, id, metodo, ruta, item, op, overrides[id], errores);
+      if (leida) operaciones.push(leida);
+    }
+  }
+  return operaciones.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * @param {any} contrato
+ * @param {string} id
+ * @param {Operacion['metodo']} metodo
+ * @param {string} ruta
+ * @param {any} item el path item, por sus parámetros comunes
+ * @param {any} op
+ * @param {Override | undefined} override
+ * @param {string[]} errores
+ * @returns {Operacion | undefined}
+ */
+function leerOperacion(contrato, id, metodo, ruta, item, op, override, errores) {
+  const cantidadDeErrores = errores.length;
+
+  // Los parámetros de la operación pisan a los del path item con el mismo nombre y lugar.
+  /** @type {Map<string, any>} */
+  const parametros = new Map();
+  for (const crudo of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
+    const p = resolver(contrato, crudo, id, errores);
+    if (p && typeof p.name === 'string' && typeof p.in === 'string') parametros.set(`${p.in}:${p.name}`, p);
+  }
+  const deRuta = new Set([...parametros.values()].filter((p) => p.in === 'path').map((p) => String(p.name)));
+  const deQuery = [...parametros.values()].filter((p) => p.in === 'query').map((p) => String(p.name));
+
+  const enRuta = [...ruta.matchAll(/\{([^}]+)\}/g)].map((m) => String(m[1]));
+  for (const nombre of enRuta) {
+    if (!deRuta.has(nombre)) errores.push(`${id}: {${nombre}} está en la ruta pero no es un parámetro de ruta`);
+  }
+  for (const nombre of deRuta) {
+    if (!enRuta.includes(nombre)) errores.push(`${id}: el parámetro de ruta \`${nombre}\` no está en ${ruta}`);
+  }
+
+  const quitar = override?.quitarDeQuery ?? [];
+  for (const nombre of quitar) {
+    if (!deQuery.includes(nombre)) {
+      errores.push(`${id}: el override quita \`${nombre}\` de la query, pero no es un parámetro de query`);
+    }
+  }
+  const enQuery = deQuery.filter((nombre) => !quitar.includes(nombre)).sort();
+
+  const ambienteEnRuta = deRuta.has('ambiente');
+  const ambienteEnQuery = deQuery.includes('ambiente');
+  if (ambienteEnRuta && ambienteEnQuery) errores.push(`${id}: \`ambiente\` está en la ruta y en la query`);
+  /** @type {Operacion['ambiente']} */
+  const ambiente = ambienteEnRuta ? 'ruta' : ambienteEnQuery ? 'query' : 'no';
+  if (op['x-sdk-ambiente-obligatorio'] === true && ambiente === 'no') {
+    errores.push(`${id}: x-sdk-ambiente-obligatorio sin un parámetro \`ambiente\``);
+  }
+  // Toda operación que recibe `ambiente` lo exige, la marque el contrato o no: sin él la API opera en producción.
+  const ambienteObligatorio = ambiente !== 'no';
+
+  /** @type {Operacion['cuerpo']} */
+  let cuerpo = 'ninguno';
+  /** @type {string[]} */
+  let delCuerpo = [];
+  if (op.requestBody !== undefined) {
+    cuerpo = 'plano';
+    // Una entrada en los overrides acepta el cuerpo tal como venga: sus problemas no se anotan.
+    const erroresDelCuerpo = override === undefined ? errores : [];
+    delCuerpo = revisarCuerpo(contrato, id, op.requestBody, [...deRuta, ...deQuery], erroresDelCuerpo);
+    // Esto falla aun con override: una propiedad `Ambiente` haría pasar una errata de `ambiente` por el cuerpo.
+    for (const nombre of delCuerpo) {
+      if (nombre.toLowerCase() === 'ambiente') {
+        errores.push(`${id}: la propiedad del cuerpo \`${nombre}\` se llama como \`ambiente\` (sin distinguir mayúsculas)`);
+      }
+    }
+  }
+
+  const cabeceras = [...parametros.values()].filter((p) => p.in === 'header').map((p) => String(p.name));
+  const enCabecera = leerCabeceras(id, cabeceras, [...deRuta, ...deQuery, ...delCuerpo], errores);
+
+  const reintentable = leerReintentable(id, op['x-reintentable'], errores);
+  const metodoDelSdk = leerMetodo(id, op, errores);
+  const params = leerParametros(contrato, id, parametros, quitar, enCabecera, op.requestBody, delCuerpo, errores);
+  const respuesta = leerRespuesta(contrato, id, op.responses, errores);
+  if (errores.length > cantidadDeErrores || !reintentable || !metodoDelSdk) return undefined;
+  return {
+    id,
+    ...metodoDelSdk,
+    metodo,
+    ruta,
+    enRuta,
+    enQuery,
+    enCabecera,
+    enCuerpo: delCuerpo,
+    cuerpo,
+    idempotente: op['x-idempotente'] === true,
+    irreversible: op['x-irreversible'] === true,
+    ambiente,
+    ambienteObligatorio,
+    queryFija: override?.queryFija ?? {},
+    reintentable,
+    parametros: params,
+    respuesta,
+  };
+}
+
+/**
+ * Dónde queda el método en el cliente: `x-sdk-group` partido en sus puntos y `x-sdk-name` tal cual (cada SDK le
+ * aplica su convención de nombres), y el `summary` del contrato, que documenta el método.
+ * @param {string} id
+ * @param {any} op
+ * @param {string[]} errores
+ * @returns {{ grupo: string[], nombre: string, resumen: string } | undefined}
+ */
+function leerMetodo(id, op, errores) {
+  const cantidadDeErrores = errores.length;
+  const grupoCrudo = op['x-sdk-group'];
+  const grupo = typeof grupoCrudo === 'string' ? grupoCrudo.split('.') : [];
+  if (grupo.length === 0 || !grupo.every((parte) => IDENTIFICADOR.test(parte))) {
+    errores.push(`${id}: x-sdk-group ${JSON.stringify(grupoCrudo)} no da un grupo válido en el SDK`);
+  }
+  const nombre = op['x-sdk-name'];
+  if (typeof nombre !== 'string' || !nombre.split('.').every((parte) => IDENTIFICADOR.test(parte))) {
+    errores.push(`${id}: x-sdk-name ${JSON.stringify(nombre)} no da un nombre de método válido en el SDK`);
+  }
+  const resumen = typeof op.summary === 'string' ? op.summary.trim() : '';
+  if (resumen === '') errores.push(`${id}: falta el summary, que es la documentación del método`);
+  if (errores.length > cantidadDeErrores) return undefined;
+  return { grupo, nombre: String(nombre), resumen };
+}
+
+/**
+ * Los parámetros que recibe el método, por su nombre en el SDK: los de ruta, los de query (menos los que el override
+ * quita), los de cabecera (por su nombre en `enCabecera`) y las propiedades del cuerpo. `requerido` es el del
+ * contrato: todo parámetro de ruta; uno de query o de cabecera con `required: true`; una propiedad del cuerpo si el
+ * cuerpo tiene `required: true` y su esquema la lista en `required`. `ambiente` no tiene trato especial aquí: lo
+ * dicen `ambiente` y `ambienteObligatorio` de la operación.
+ * @param {any} contrato
+ * @param {string} id
+ * @param {Map<string, any>} parametros ya resueltos, por `lugar:nombre`
+ * @param {readonly string[]} quitados de la query por el override
+ * @param {Record<string, string>} enCabecera cabecera HTTP, por nombre en el SDK
+ * @param {any} requestBody
+ * @param {string[]} delCuerpo los nombres de las propiedades del cuerpo
+ * @param {string[]} errores
+ * @returns {Record<string, Propiedad>}
+ */
+function leerParametros(contrato, id, parametros, quitados, enCabecera, requestBody, delCuerpo, errores) {
+  const porCabecera = new Map(Object.entries(enCabecera).map(([sdk, http]) => [http, sdk]));
+  /** @type {Record<string, Propiedad>} */
+  const params = {};
+  /** @param {string} nombre @param {Propiedad} propiedad */
+  const agregar = (nombre, propiedad) => {
+    if (Object.hasOwn(params, nombre)) errores.push(`${id}: el parámetro \`${nombre}\` llega por dos lugares`);
+    else params[nombre] = propiedad;
+  };
+  for (const p of parametros.values()) {
+    if (p.in === 'query' && quitados.includes(p.name)) continue;
+    /** @type {string | undefined} */
+    let nombre;
+    if (p.in === 'path' || p.in === 'query') nombre = String(p.name);
+    else if (p.in === 'header') nombre = porCabecera.get(String(p.name));
+    // Una cabecera sin nombre en el SDK ya anotó su error en leerCabeceras; las cookies no las envía ningún SDK.
+    if (nombre === undefined) continue;
+    agregar(nombre, {
+      tipo: leerTipo(contrato, p.schema, `${id} ${nombre}`, errores),
+      requerido: p.in === 'path' || p.required === true,
+      descripcion: descripcionDe(p) ?? descripcionDe(p.schema),
+    });
+  }
+  if (requestBody !== undefined && delCuerpo.length > 0) {
+    const cuerpo = resolver(contrato, requestBody, id, []);
+    const esquema = resolver(contrato, cuerpo?.content?.['application/json']?.schema, id, []);
+    const obligatorio = cuerpo?.required === true;
+    const requeridas = Array.isArray(esquema?.required) ? esquema.required : [];
+    for (const nombre of delCuerpo) {
+      const propiedad = esquema.properties[nombre];
+      agregar(nombre, {
+        tipo: leerTipo(contrato, propiedad, `${id} ${nombre}`, errores),
+        requerido: obligatorio && requeridas.includes(nombre),
+        descripcion: descripcionDe(propiedad),
+      });
+    }
+  }
+  return params;
+}
+
+/**
+ * El tipo de la primera respuesta 2xx (por código) con cuerpo `application/json`, o `null` si no hay ninguna.
+ * @param {any} contrato
+ * @param {string} id
+ * @param {any} respuestas
+ * @param {string[]} errores
+ * @returns {Tipo | null}
+ */
+function leerRespuesta(contrato, id, respuestas, errores) {
+  for (const codigo of Object.keys(respuestas ?? {}).sort()) {
+    if (!/^2\d\d$/.test(codigo)) continue;
+    const respuesta = resolver(contrato, respuestas[codigo], `${id} respuesta ${codigo}`, errores);
+    const contenido = respuesta?.content?.['application/json'];
+    if (contenido === undefined) continue;
+    return leerTipo(contrato, contenido.schema, `${id} respuesta ${codigo}`, errores);
+  }
+  return null;
+}
+
+/**
+ * @param {any} objeto
+ * @returns {string | null}
+ */
+function descripcionDe(objeto) {
+  return typeof objeto?.description === 'string' ? objeto.description : null;
+}
+
+/**
+ * Si un esquema de `components.schemas` es un modelo: un objeto con propiedades, o un objeto sin propiedades ni
+ * `additionalProperties`. Un modelo va en `esquemas` y se nombra con `ref`; un esquema que no lo es (un texto, un
+ * mapa) se escribe en línea donde se lo nombra.
+ * @param {any} esquema
+ */
+function esModelo(esquema) {
+  if (!esquema || typeof esquema !== 'object' || esquema['x-enum-varnames'] !== undefined) return false;
+  const tipos = Array.isArray(esquema.type) ? esquema.type : [esquema.type];
+  if (!tipos.includes('object')) return false;
+  const adicionales = esquema.additionalProperties;
+  return esquema.properties !== undefined || adicionales === undefined || adicionales === false;
+}
+
+/**
+ * @param {any} esquema
+ * @returns {boolean}
+ */
+function esAnulable(esquema) {
+  return esquema?.nullable === true || (Array.isArray(esquema?.type) && esquema.type.includes('null'));
+}
+
+/**
+ * El tipo de un esquema del contrato. `$ref` a un enum da `enum`; a un modelo, `ref`; a otro esquema, su tipo en
+ * línea. `anyOf`/`oneOf` de un esquema y `null`, y `type` con `null`, dan el tipo con `anulable: true`.
+ * @param {any} contrato
+ * @param {any} esquema
+ * @param {string} contexto para el mensaje de error
+ * @param {string[]} errores
+ * @param {number} [profundidad]
+ * @returns {Tipo}
+ */
+function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
+  /** @type {Tipo} */
+  const cualquiera = { t: 'cualquiera' };
+  if (profundidad > 20) {
+    errores.push(`${contexto}: el esquema se nombra a sí mismo sin un modelo en el medio`);
+    return cualquiera;
+  }
+  if (esquema === undefined || esquema === true) return cualquiera;
+  if (esquema === null || typeof esquema !== 'object') {
+    errores.push(`${contexto}: el esquema no es un objeto`);
+    return cualquiera;
+  }
+  /** @param {Tipo} tipo @param {boolean} anulable @returns {Tipo} */
+  const conNulo = (tipo, anulable) => (anulable ? { ...tipo, anulable: true } : tipo);
+
+  if (typeof esquema.$ref === 'string') {
+    if (!esquema.$ref.startsWith(ESQUEMAS)) {
+      return leerTipo(contrato, resolver(contrato, esquema, contexto, errores), contexto, errores, profundidad + 1);
+    }
+    const nombre = esquema.$ref.slice(ESQUEMAS.length).replaceAll('~1', '/').replaceAll('~0', '~');
+    const nombrado = contrato?.components?.schemas?.[nombre];
+    if (nombrado === undefined) {
+      errores.push(`${contexto}: ${esquema.$ref} no existe`);
+      return cualquiera;
+    }
+    if (nombrado?.['x-enum-varnames'] !== undefined) return conNulo({ t: 'enum', nombre }, esAnulable(nombrado));
+    if (esModelo(nombrado)) return conNulo({ t: 'ref', nombre }, esAnulable(nombrado));
+    return leerTipo(contrato, nombrado, `${contexto} (${nombre})`, errores, profundidad + 1);
+  }
+
+  for (const combinacion of ['anyOf', 'oneOf']) {
+    const variantes = esquema[combinacion];
+    if (variantes === undefined) continue;
+    const nulas = Array.isArray(variantes) ? variantes.filter((v) => v?.type === 'null') : [];
+    const resto = Array.isArray(variantes) ? variantes.filter((v) => v?.type !== 'null') : [];
+    if (resto.length !== 1) {
+      errores.push(`${contexto}: ${combinacion} solo se acepta con un esquema y \`null\``);
+      return cualquiera;
+    }
+    const tipo = leerTipo(contrato, resto[0], contexto, errores, profundidad + 1);
+    return conNulo(tipo, nulas.length > 0 || esAnulable(esquema));
+  }
+  if (esquema.allOf !== undefined) {
+    if (!Array.isArray(esquema.allOf) || esquema.allOf.length !== 1) {
+      errores.push(`${contexto}: allOf solo se acepta con un esquema`);
+      return cualquiera;
+    }
+    return conNulo(leerTipo(contrato, esquema.allOf[0], contexto, errores, profundidad + 1), esAnulable(esquema));
+  }
+
+  const anulable = esAnulable(esquema);
+  const tipos = (Array.isArray(esquema.type) ? esquema.type : [esquema.type]).filter(
+    (t) => t !== 'null' && t !== undefined,
+  );
+  if (tipos.length > 1) {
+    errores.push(`${contexto}: type ${JSON.stringify(esquema.type)} tiene más de un tipo además de null`);
+    return cualquiera;
+  }
+  // Sin `type`: un objeto si trae propiedades; si no, cualquier valor.
+  const tipo = tipos[0] ?? (esquema.properties !== undefined ? 'object' : undefined);
+  switch (tipo) {
+    case undefined:
+      if (esquema.type === 'null') errores.push(`${contexto}: type null solo, fuera de un anyOf`);
+      return cualquiera;
+    case 'string':
+      return conNulo({ t: 'texto' }, anulable);
+    case 'integer':
+      return conNulo({ t: 'entero' }, anulable);
+    case 'number':
+      return conNulo({ t: 'numero' }, anulable);
+    case 'boolean':
+      return conNulo({ t: 'booleano' }, anulable);
+    case 'array':
+      return conNulo({ t: 'lista', de: leerTipo(contrato, esquema.items, `${contexto}[]`, errores, profundidad + 1) }, anulable);
+    case 'object': {
+      const adicionales = esquema.additionalProperties;
+      if (esquema.properties !== undefined) {
+        const propiedades = leerPropiedades(contrato, esquema, contexto, errores, profundidad + 1);
+        return conNulo({ t: 'objeto', propiedades }, anulable);
+      }
+      const de =
+        adicionales !== null && typeof adicionales === 'object'
+          ? leerTipo(contrato, adicionales, `${contexto}{}`, errores, profundidad + 1)
+          : cualquiera;
+      return conNulo({ t: 'mapa', de }, anulable);
+    }
+    default:
+      errores.push(`${contexto}: type ${JSON.stringify(tipo)} no soportado`);
+      return cualquiera;
+  }
+}
+
+/**
+ * Las propiedades de un esquema de objeto, por nombre.
+ * @param {any} contrato
+ * @param {any} esquema
+ * @param {string} contexto
+ * @param {string[]} errores
+ * @param {number} [profundidad]
+ * @returns {Record<string, Propiedad>}
+ */
+function leerPropiedades(contrato, esquema, contexto, errores, profundidad = 0) {
+  const requeridas = Array.isArray(esquema.required) ? esquema.required : [];
+  /** @type {Record<string, Propiedad>} */
+  const propiedades = {};
+  for (const [nombre, propiedad] of Object.entries(esquema.properties ?? {})) {
+    propiedades[nombre] = {
+      tipo: leerTipo(contrato, propiedad, `${contexto}.${nombre}`, errores, profundidad),
+      requerido: requeridas.includes(nombre),
+      descripcion: descripcionDe(propiedad),
+    };
+  }
+  return propiedades;
+}
+
+/**
+ * Los modelos de `components.schemas` (ver `esModelo`), por nombre.
+ * @param {any} contrato
+ * @param {string[]} errores
+ * @returns {Record<string, { propiedades: Record<string, Propiedad> }>}
+ */
+function leerEsquemas(contrato, errores) {
+  const esquemas = contrato?.components?.schemas ?? {};
+  /** @type {Record<string, { propiedades: Record<string, Propiedad> }>} */
+  const modelos = {};
+  for (const nombre of Object.keys(esquemas).sort()) {
+    if (!esModelo(esquemas[nombre])) continue;
+    modelos[nombre] = { propiedades: leerPropiedades(contrato, esquemas[nombre], `esquema ${nombre}`, errores) };
+  }
+  return modelos;
+}
+
+/**
+ * Anota un error si dos operaciones dan el mismo método o si un método se llama como un grupo del mismo nivel. Los
+ * nombres se comparan partidos en sus `.` y `_` y en minúsculas, porque así los ve cualquier convención de nombres
+ * de un SDK (`detalle_folios.todos` y `detalle_folios_todos` serían el mismo método).
+ * @param {Operacion[]} operaciones
+ * @param {string[]} errores
+ */
+function armarArbol(operaciones, errores) {
+  /** @param {string} nombre */
+  const normalizar = (nombre) => nombre.split(/[._]/).map((parte) => parte.toLowerCase()).join('_');
+  /** @type {Map<string, Operacion>} método normalizado, con su grupo, por la operación que lo da */
+  const metodos = new Map();
+  /** @type {Set<string>} grupos normalizados, con su camino */
+  const grupos = new Set();
+  for (const op of operaciones) {
+    for (let i = 1; i <= op.grupo.length; i++) grupos.add(op.grupo.slice(0, i).map(normalizar).join('/'));
+  }
+  for (const op of operaciones) {
+    const clave = [...op.grupo.map(normalizar), normalizar(op.nombre)].join('/');
+    const camino = [...op.grupo, op.nombre].join(' › ');
+    const otra = metodos.get(clave);
+    if (otra) errores.push(`${op.id}: el método ${camino} ya es de ${otra.id}`);
+    else metodos.set(clave, op);
+    if (grupos.has(clave)) errores.push(`${op.id}: el método ${camino} se llama como un grupo`);
+  }
+}
+
+/**
+ * El cuerpo tiene que ser un objeto JSON y ninguna de sus propiedades puede llamarse como un parámetro de ruta o
+ * de query: el SDK recibe todo en un solo objeto y manda al cuerpo lo que no es de ruta ni de query.
+ * @param {any} contrato
+ * @param {string} id
+ * @param {any} requestBody
+ * @param {string[]} parametros
+ * @param {string[]} errores
+ * @returns {string[]} los nombres de las propiedades del cuerpo, si es un objeto
+ */
+function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
+  const cuerpo = resolver(contrato, requestBody, id, errores);
+  const crudo = cuerpo?.content?.['application/json']?.schema;
+  if (crudo === undefined) {
+    if (cuerpo) errores.push(`${id}: el cuerpo no es application/json`);
+    return [];
+  }
+  const esquema = resolver(contrato, crudo, id, errores);
+  if (!esquema) return [];
+  if (esquema.type !== 'object') {
+    errores.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
+    return [];
+  }
+  const propiedades = Object.keys(esquema.properties ?? {}).sort();
+  for (const nombre of propiedades) {
+    if (parametros.includes(nombre)) {
+      errores.push(`${id}: la propiedad del cuerpo \`${nombre}\` se llama como un parámetro de ruta o de query`);
+    }
+  }
+  return propiedades;
+}
+
+/**
+ * Los parámetros de cabecera, por su nombre en el SDK: la cabecera sin `X-` inicial, en camelCase
+ * (`X-Consultar-Sii` → `consultarSii`). Ese nombre no puede chocar con uno de ruta, de query o del cuerpo.
+ * @param {string} id
+ * @param {string[]} cabeceras nombres de las cabeceras en el contrato
+ * @param {string[]} otros nombres de ruta, de query y del cuerpo
+ * @param {string[]} errores
+ * @returns {Record<string, string>} cabecera HTTP, por nombre en el SDK, con las claves ordenadas
+ */
+function leerCabeceras(id, cabeceras, otros, errores) {
+  /** @type {[string, string][]} */
+  const pares = [];
+  for (const cabecera of cabeceras) {
+    const nombre = cabecera
+      .replace(/^x-/i, '')
+      .split(/[-_]+/)
+      .filter((parte) => parte !== '')
+      .map((parte, i) => {
+        const minusculas = parte.toLowerCase();
+        return i === 0 ? minusculas : minusculas.charAt(0).toUpperCase() + minusculas.slice(1);
+      })
+      .join('');
+    if (!IDENTIFICADOR.test(nombre)) {
+      errores.push(`${id}: la cabecera ${cabecera} no da un nombre válido en el SDK (${JSON.stringify(nombre)})`);
+    } else if (otros.includes(nombre) || pares.some(([otro]) => otro === nombre)) {
+      errores.push(`${id}: la cabecera ${cabecera} se llamaría \`${nombre}\`, como otro parámetro o propiedad del cuerpo`);
+    } else {
+      pares.push([nombre, cabecera]);
+    }
+  }
+  return Object.fromEntries(pares.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/**
+ * Copia las tres listas de `x-reintentable`.
+ * @param {string} id
+ * @param {any} valor
+ * @param {string[]} errores
+ * @returns {Operacion['reintentable'] | undefined}
+ */
+function leerReintentable(id, valor, errores) {
+  /** @type {Record<string, string[]>} */
+  const listas = {};
+  for (const lista of ['automatico', 'manual', 'nunca']) {
+    const codigos = valor?.[lista];
+    if (!Array.isArray(codigos) || !codigos.every((codigo) => typeof codigo === 'string')) {
+      errores.push(`${id}: x-reintentable.${lista} no es una lista de textos`);
+      return undefined;
+    }
+    listas[lista] = [...codigos];
+  }
+  return { automatico: listas['automatico'] ?? [], manual: listas['manual'] ?? [], nunca: listas['nunca'] ?? [] };
+}
+
+/**
+ * Los esquemas con `x-enum-varnames`, ordenados por nombre de esquema. Cada SDK decide cómo exportarlos (Node, por
+ * ejemplo, renombra los que se llaman como un global de JavaScript).
+ * @param {any} contrato
+ * @param {string[]} errores
+ * @returns {Enum[]}
+ */
+function leerEnums(contrato, errores) {
+  /** @type {Enum[]} */
+  const enums = [];
+  const esquemas = contrato?.components?.schemas ?? {};
+  for (const nombre of Object.keys(esquemas).sort()) {
+    const esquema = esquemas[nombre];
+    const nombres = esquema?.['x-enum-varnames'];
+    if (nombres === undefined) continue;
+    const valores = esquema.enum;
+    const descripciones = esquema['x-enum-descriptions'];
+    if (!IDENTIFICADOR.test(nombre)) {
+      errores.push(`esquema ${nombre}: no sirve como identificador`);
+      continue;
+    }
+    if (!Array.isArray(nombres) || !Array.isArray(valores) || nombres.length !== valores.length) {
+      errores.push(`esquema ${nombre}: x-enum-varnames y enum no tienen el mismo largo`);
+      continue;
+    }
+    const malNombrados = nombres.filter((n, i) => typeof n !== 'string' || !IDENTIFICADOR.test(n) || nombres.indexOf(n) !== i);
+    if (malNombrados.length > 0) {
+      errores.push(
+        `esquema ${nombre}: x-enum-varnames repetidos o que no sirven como identificador: ${malNombrados.join(', ')}`,
+      );
+      continue;
+    }
+    if (!valores.every((v) => Number.isInteger(v) || typeof v === 'string')) {
+      errores.push(`esquema ${nombre}: enum tiene valores que no son enteros ni textos`);
+      continue;
+    }
+    enums.push({
+      nombre,
+      valores: nombres.map((n, i) => ({
+        nombre: n,
+        valor: valores[i],
+        descripcion: Array.isArray(descripciones) && typeof descripciones[i] === 'string' ? descripciones[i] : null,
+      })),
+    });
+  }
+  return enums;
+}
+
+async function main() {
+  const [archivo, ...resto] = process.argv.slice(2);
+  if (archivo === undefined || resto.length > 0) throw new Error('uso: node scripts/catalog.mjs <openapi.json>');
+  const contrato = JSON.parse(await readFile(archivo, 'utf8'));
+  process.stdout.write(serializar(catalogo(contrato)));
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    console.error(`catalog: ${error instanceof Error ? error.message : error}`);
+    process.exitCode = 1;
+  });
+}

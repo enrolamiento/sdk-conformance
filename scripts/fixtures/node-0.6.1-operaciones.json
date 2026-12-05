@@ -1,0 +1,1497 @@
+{
+  "caf_v1_anulacion_masiva_anular": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {
+      "consultarSii": "X-Consultar-Sii"
+    },
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "mensaje"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento",
+      "folioInicial",
+      "folioFinal"
+    ],
+    "id": "caf_v1_anulacion_masiva_anular",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "FUNCION_NO_VERIFICABLE",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_CALL_ERROR",
+        "SII_ERROR_CXN",
+        "UKN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "CONTRIBUYENTE_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/anulacion-masiva/{tipoDocumento}/anular/{folioInicial}/{folioFinal}"
+  },
+  "caf_v1_anulacion_masiva_listar": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_anulacion_masiva_listar",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_CALL_ERROR",
+        "UKN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "CONTRIBUYENTE_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/anulacion-masiva/{tipoDocumento}/listar"
+  },
+  "caf_v1_anulados": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_anulados",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "UKN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/anulados/{tipoDocumento}"
+  },
+  "caf_v1_anular": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "cafFinal",
+      "cafInicial"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento",
+      "inicio",
+      "fin"
+    ],
+    "id": "caf_v1_anular",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "429",
+        "AUTH_ERROR",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "RESP_INVALID",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "UKN",
+        "UNK_ERROR"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "RANGE_INVALID",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/anular/{tipoDocumento}/{inicio}/{fin}"
+  },
+  "caf_v1_consulta": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "mesesVentana"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_consulta",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "UKN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "RCV_RECAPTCHA_REQUERIDO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/consulta/{tipoDocumento}"
+  },
+  "caf_v1_descargar": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {
+      "consultarSii": "X-Consultar-Sii"
+    },
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "descargarCafAntiguos",
+      "ultimoFolio"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento",
+      "cantidad"
+    ],
+    "id": "caf_v1_descargar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "429"
+      ],
+      "manual": [
+        "CAF_UNKNOWN",
+        "CNX_HTTP_ERROR_500",
+        "CNX_HTTP_ERROR_CLOSED",
+        "CNX_HTTP_ERROR_REMOTE",
+        "CNX_HTTP_ERROR_RETRY",
+        "CNX_HTTP_ERROR_SSLTLS",
+        "CNX_HTTP_ERROR_TIMEOUT",
+        "ERROR_GENERAL",
+        "FUNCION_NO_VERIFICABLE",
+        "RESP_HTTP_ERROR",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "UKN"
+      ],
+      "nunca": [
+        "AUT_COMP_ACTIVITIES_VERIFICATION",
+        "AUT_COMP_OR_REP_SITUATION",
+        "AUT_DOCTYPE_NOT_AUTHORIZED",
+        "CAF_DENIED_SII_EXCEED",
+        "CAF_DENIED_SII_NOTENOUGH",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_REVOCADO",
+        "FUNCION_NO_CONTRATADA",
+        "SEC_CERT_NOT_AUTHORIZED",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/descargar/{tipoDocumento}/{cantidad}"
+  },
+  "caf_v1_detalle_folios": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento",
+      "folioInicial",
+      "folioFinal"
+    ],
+    "id": "caf_v1_detalle_folios",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CAF_NO_ENCONTRADO",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/detalle-folios/{tipoDocumento}/{folioInicial}/{folioFinal}"
+  },
+  "caf_v1_detalle_folios_todos": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_detalle_folios_todos",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CAF_NO_ENCONTRADO",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/detalle-folios/{tipoDocumento}/todos"
+  },
+  "caf_v1_estado_folios": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento",
+      "folioInicial",
+      "folioFinal"
+    ],
+    "id": "caf_v1_estado_folios",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CAF_NO_ENCONTRADO",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "CONTRIBUYENTE_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "NO_SOPORTADO_BOLETAS",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/estado-folios/{tipoDocumento}/{folioInicial}/{folioFinal}"
+  },
+  "caf_v1_listar": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_listar",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "CONTRIBUYENTE_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/listar/{tipoDocumento}"
+  },
+  "caf_v1_memoria": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "caf_v1_memoria",
+    "idempotente": true,
+    "metodo": "DELETE",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_GENERAL"
+      ],
+      "nunca": []
+    },
+    "ruta": "/v1/caf/{rut}/memoria"
+  },
+  "caf_v1_reobtener": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "descargarCafAntiguos",
+      "folioInicial"
+    ],
+    "enRuta": [
+      "rut",
+      "tipoDocumento"
+    ],
+    "id": "caf_v1_reobtener",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "429",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "UNKNOWN_ERROR_CAF"
+      ],
+      "nunca": [
+        "CAF_NO_ENCONTRADO",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "NO_CAF",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SOLICITUD_FOLIOS_MAYOR_AUTORIZADOS_SII"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/reobtener/{tipoDocumento}"
+  },
+  "caf_v1_vencidos": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "continuar"
+    ],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "caf_v1_vencidos",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "FUNCION_NO_CONTRATADA",
+        "PARAMETRO_FUERA_DE_RANGO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v1/caf/{rut}/vencidos"
+  },
+  "certificaciones_v1_actualizar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Certificado",
+      "Direccion",
+      "DireccionRegional",
+      "Giro",
+      "Productos",
+      "RazonSocial",
+      "Referencia",
+      "Servicios",
+      "Sets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_actualizar",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "VALOR_REQUERIDO"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/actualizar"
+  },
+  "certificaciones_v1_actualizar_casillas_intercambio": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "ambiente",
+      "correoContactoEmpresa",
+      "correoContactoSii"
+    ],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_actualizar_casillas_intercambio",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_ACTUALIZANDO_CASILLAS",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REQUIRED",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "ERROR_MODALIDAD_CLIENTE",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/actualizar-casillas-intercambio"
+  },
+  "certificaciones_v1_buscar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [
+      "Estado",
+      "Estapa",
+      "Fecha",
+      "PasoEnSII",
+      "RUT"
+    ],
+    "enRuta": [
+      "pagina",
+      "cantidadPorPagina"
+    ],
+    "id": "certificaciones_v1_buscar",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [],
+      "nunca": []
+    },
+    "ruta": "/v1/certificaciones/buscar/{pagina}/{cantidadPorPagina}"
+  },
+  "certificaciones_v1_consultar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_consultar",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_GENERAL"
+      ],
+      "nunca": []
+    },
+    "ruta": "/v1/certificaciones/{rut}/consultar"
+  },
+  "certificaciones_v1_crear": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "CertData",
+      "Contrasenna",
+      "Sets",
+      "TodosSets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_crear",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERTIFICACION_EXISTE_EN_OTRO_CLIENTE",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "DATOS_REQUERIDOS",
+        "EMPRESA_VERIFICACION_ACTIVIDADES_SII",
+        "INSUFICIENTE_SALDO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "SITUACION_SII_EMPRESA_REP_LEGAL"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/crear"
+  },
+  "certificaciones_v1_declarar_cumplimiento": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "correoContactoEmpresa",
+      "correoContactoSii"
+    ],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_declarar_cumplimiento",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_DECLARANDO_CUMPLIMENTO",
+        "ERROR_GENERAL",
+        "RESPALDO_EN_PROCESO"
+      ],
+      "nunca": [
+        "RESPALDO_FALLIDO"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/declarar-cumplimiento"
+  },
+  "certificaciones_v1_iniciar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Certificado",
+      "Direccion",
+      "DireccionRegional",
+      "Giro",
+      "Productos",
+      "RazonSocial",
+      "Referencia",
+      "Servicios",
+      "Sets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_iniciar",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "PRODUCTO_REQUERIDO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SERVICIO_REQUERIDO",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "VALOR_REQUERIDO"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/iniciar"
+  },
+  "certificaciones_v1_reiniciar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Certificado",
+      "Direccion",
+      "DireccionRegional",
+      "Giro",
+      "Motivo",
+      "Paso",
+      "Productos",
+      "RazonSocial",
+      "Referencia",
+      "Servicios",
+      "Sets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v1_reiniciar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "VALOR_REQUERIDO"
+      ]
+    },
+    "ruta": "/v1/certificaciones/{rut}/reiniciar"
+  },
+  "certificaciones_v1_stats": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [],
+    "enRuta": [],
+    "id": "certificaciones_v1_stats",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [],
+      "nunca": []
+    },
+    "ruta": "/v1/certificaciones/stats"
+  },
+  "certificaciones_v2_actualizar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Certificado",
+      "Direccion",
+      "DireccionRegional",
+      "Giro",
+      "Productos",
+      "RazonSocial",
+      "Referencia",
+      "Servicios",
+      "Sets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v2_actualizar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "VALOR_REQUERIDO"
+      ]
+    },
+    "ruta": "/v2/certificaciones/{rut}/actualizar"
+  },
+  "certificaciones_v2_crear": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "CertData",
+      "Contrasenna",
+      "Sets",
+      "TodosSets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v2_crear",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERTIFICACION_EXISTE_EN_OTRO_CLIENTE",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "DATOS_REQUERIDOS",
+        "INSUFICIENTE_SALDO",
+        "NO_CERTIFICATE",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA"
+      ]
+    },
+    "ruta": "/v2/certificaciones/{rut}/crear"
+  },
+  "certificaciones_v2_iniciar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Certificado",
+      "Direccion",
+      "DireccionRegional",
+      "Giro",
+      "Productos",
+      "RazonSocial",
+      "Referencia",
+      "Servicios",
+      "Sets"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificaciones_v2_iniciar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERTIFICADO_DIGITAL_REQUERIDO",
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "PRODUCTO_REQUERIDO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII",
+        "SERVICIO_REQUERIDO",
+        "SET_AMBAS_BOLETAS_JUNTAS",
+        "SET_BASICO_REQUERIDO_SII",
+        "SET_CERTIFICADO",
+        "SET_DTE_BOLETA_JUNTOS",
+        "SET_REQUERIDO",
+        "SII_RESPUESTA_INESPERADA",
+        "VALOR_REQUERIDO"
+      ]
+    },
+    "ruta": "/v2/certificaciones/{rut}/iniciar"
+  },
+  "certificados_v1_descargar_e_cert": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "ContrasennaPfx",
+      "Usuario"
+    ],
+    "enQuery": [],
+    "enRuta": [],
+    "id": "certificados_v1_descargar_e_cert",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_DESCARGANDO_CERTIFICADO"
+      ],
+      "nunca": []
+    },
+    "ruta": "/v1/certificado/descargar/e-cert"
+  },
+  "certificados_v1_solicitar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Empresa",
+      "Subscriptor"
+    ],
+    "enQuery": [],
+    "enRuta": [],
+    "id": "certificados_v1_solicitar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "ERROR_SOLICITANDO_CERTIFICADO"
+      ],
+      "nunca": []
+    },
+    "ruta": "/v1/certificado/solicitar"
+  },
+  "certificados_v1_validar": {
+    "ambiente": "query",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "actualizar",
+      "ambiente"
+    ],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "certificados_v1_validar",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "DATOS_INVALIDOS",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/certificado/{rut}/validar"
+  },
+  "empresas_v1_datos": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [
+      "representantes"
+    ],
+    "enRuta": [
+      "rut"
+    ],
+    "id": "empresas_v1_datos",
+    "idempotente": true,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "SII_ERROR_CXN"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "NO_CERTIFICATE",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/empresas/{rut}/datos"
+  },
+  "empresas_v1_permisos": {
+    "ambiente": "ruta",
+    "ambienteObligatorio": true,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "Contrasenna",
+      "Data"
+    ],
+    "enQuery": [],
+    "enRuta": [
+      "rutEmpresa",
+      "rutUsuario",
+      "ambiente"
+    ],
+    "id": "empresas_v1_permisos",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "CERT_ERROR",
+        "ERROR_GENERAL",
+        "SEC_USER_NOT_AUTHENTICATED",
+        "SII_ERROR_CXN"
+      ],
+      "nunca": [
+        "CERT_AUTH_NOT_CONFIGURED",
+        "CERT_EXPIRADO",
+        "CERT_NO_CONFIGURADO_AUTH",
+        "CERT_NO_VALIDO",
+        "CERT_REQUERIDO",
+        "CERT_REVOCADO",
+        "CERT_SIN_PERMISO",
+        "SEC_EMP_NOT_AUTHORIZED",
+        "SEC_USER_BOLSII"
+      ]
+    },
+    "ruta": "/v1/empresas/{rutEmpresa}/permisos/{rutUsuario}/{ambiente}"
+  },
+  "portabilidad_v1_sesiones": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "plano",
+    "enCabecera": {},
+    "enCuerpo": [
+      "email",
+      "escenario",
+      "prueba",
+      "referencia_externa",
+      "rut",
+      "url_retorno"
+    ],
+    "enQuery": [],
+    "enRuta": [],
+    "id": "portabilidad_v1_sesiones",
+    "idempotente": false,
+    "metodo": "POST",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409"
+      ],
+      "manual": [
+        "DEMASIADAS_SESIONES",
+        "ERROR_GENERAL",
+        "FUNCION_NO_VERIFICABLE"
+      ],
+      "nunca": [
+        "DATOS_INVALIDOS",
+        "FUNCION_NO_CONTRATADA",
+        "PORTABILIDAD_NO_HABILITADA",
+        "PRODUCCION_NO_HABILITADA"
+      ]
+    },
+    "ruta": "/v1/portabilidad/sesiones"
+  },
+  "respaldos_v1_consultar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [],
+    "enRuta": [
+      "id"
+    ],
+    "id": "respaldos_v1_consultar",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE"
+      ],
+      "manual": [
+        "ERROR_GENERAL"
+      ],
+      "nunca": [
+        "FUNCION_NO_CONTRATADA",
+        "RESPALDO_NO_EXISTE"
+      ]
+    },
+    "ruta": "/v1/respaldos/{id}"
+  },
+  "respaldos_v1_descargar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [],
+    "enRuta": [
+      "id"
+    ],
+    "id": "respaldos_v1_descargar",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {
+      "formato": "json"
+    },
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE",
+        "RESPALDO_EN_PROCESO"
+      ],
+      "manual": [
+        "ERROR_GENERAL"
+      ],
+      "nunca": [
+        "FUNCION_NO_CONTRATADA",
+        "RESPALDO_FALLIDO",
+        "RESPALDO_NO_EXISTE",
+        "RESPALDO_VENCIDO"
+      ]
+    },
+    "ruta": "/v1/respaldos/{id}/descargar"
+  },
+  "respaldos_v1_listar": {
+    "ambiente": "no",
+    "ambienteObligatorio": false,
+    "cuerpo": "ninguno",
+    "enCabecera": {},
+    "enCuerpo": [],
+    "enQuery": [
+      "rut"
+    ],
+    "enRuta": [],
+    "id": "respaldos_v1_listar",
+    "idempotente": true,
+    "metodo": "GET",
+    "queryFija": {},
+    "reintentable": {
+      "automatico": [
+        "409",
+        "FUNCION_NO_VERIFICABLE"
+      ],
+      "manual": [
+        "ERROR_GENERAL"
+      ],
+      "nunca": [
+        "FUNCION_NO_CONTRATADA"
+      ]
+    },
+    "ruta": "/v1/respaldos"
+  }
+}

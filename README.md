@@ -9,6 +9,8 @@ diseño y los vectores de conformidad que cada SDK corre en su integración cont
 - [`vectors/`](vectors/): casos de entrada y resultado esperado, en JSON, independientes del lenguaje.
 - [`scripts/generate-vectors.mjs`](scripts/generate-vectors.mjs): genera los vectores con el SDK de Node
   ([`enrolamiento`](https://www.npmjs.com/package/enrolamiento)), que es la referencia.
+- [`scripts/catalog.mjs`](scripts/catalog.mjs): escribe el catálogo neutro de las operaciones del contrato
+  (`catalog.json`), del que generan su código los SDK que no son el de Node. Ver [El catálogo](#el-catálogo).
 - [`snippets/webhooks/`](snippets/webhooks/): `verificar` de los webhooks en PHP, Python y Java, sin dependencias,
   para quien integra sin SDK. La CI los corre contra `vectors/webhooks.json` con PHP 8.1, Python 3.10 y Java 17
   (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`). Difieren del SDK de Node solo en entregas bien firmadas
@@ -120,6 +122,91 @@ ENROLAMIENTO_SDK=../enrolamiento-node npm run generate
 La generación es determinista: fechas, secretos y relojes fijos, sin azar ni red. Si un cambio del SDK de Node
 cambia un vector, el cambio va primero a [`GUIDELINES.md`](GUIDELINES.md) y sale con una etiqueta nueva
 (`vectors-v2`, …): los SDK suben de etiqueta cuando lo implementan.
+
+## El catálogo
+
+`scripts/catalog.mjs` lee el contrato (`openapi.json`) y escribe `catalog.json`: lo que un generador de SDK necesita
+saber de cada operación, de los enums y de los esquemas, en un JSON que no depende del lenguaje. Un SDK que no es el
+de Node genera su código desde el catálogo, sin leer el contrato por su cuenta ni necesitar Node para usarse.
+
+```sh
+node scripts/catalog.mjs contract/openapi.json > contract/catalog.json
+```
+
+Como los vectores, se fija a una etiqueta de este repositorio (`catalog-v1`), nunca a `main`: el SDK corre el script
+de esa etiqueta sobre su `contract/openapi.json`, commitea el `catalog.json` y su CI lo regenera y falla si hay
+diferencias. La salida es determinista: JSON con dos espacios, las claves de todo objeto ordenadas, `\n` al final, y
+los mismos bytes cualquiera sea el orden de las rutas y los esquemas del contrato. Si el contrato trae algo que el
+catálogo no sabe traducir, el script falla con un error por problema, cada uno con su operación o su esquema.
+
+Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada operación del catálogo con el
+`OPERACIONES` del SDK de Node 0.6.1, que es la referencia: los campos de su `Operacion` tienen que ser iguales.
+
+### El formato
+
+```json
+{
+  "formato": 1,
+  "versionDelContrato": "1.19.0",
+  "operaciones": [{
+    "id": "caf_v1_descargar", "grupo": ["caf"], "nombre": "descargar", "resumen": "Descargar un CAF desde el SII.",
+    "metodo": "POST", "ruta": "/v1/caf/{rut}/descargar/{tipoDocumento}/{cantidad}",
+    "enRuta": ["rut", "tipoDocumento", "cantidad"], "enQuery": ["ambiente", "descargarCafAntiguos", "ultimoFolio"],
+    "enCabecera": {"consultarSii": "X-Consultar-Sii"}, "enCuerpo": ["Contrasenna", "Data"],
+    "cuerpo": "plano", "idempotente": false, "irreversible": false,
+    "ambiente": "query", "ambienteObligatorio": true, "queryFija": {},
+    "reintentable": {"automatico": ["409", "429"], "manual": ["…"], "nunca": ["…"]},
+    "parametros": {"rut": {"tipo": {"t": "texto"}, "requerido": true, "descripcion": "RUT de la empresa."}},
+    "respuesta": {"t": "texto"}
+  }],
+  "enums": [{"nombre": "EstadoCertificacion", "valores": [{"nombre": "Completada", "valor": 2, "descripcion": "…"}]}],
+  "esquemas": {"Estadisticas": {"propiedades": {"Total": {"tipo": {"t": "entero"}, "requerido": false, "descripcion": "…"}}}}
+}
+```
+
+(El ejemplo está abreviado y sin ordenar las claves, para leerlo.)
+
+- **`formato`**: la versión del formato del catálogo. Cambiar la forma del JSON sube `formato` y sale con una etiqueta
+  nueva (`catalog-v2`, …); los SDK suben de etiqueta cuando lo implementan.
+- **`versionDelContrato`**: el `info.version` del contrato.
+- **`operaciones`**: una por operación del contrato, ordenadas por `id`. Las que son alias (`x-alias-de`) no están.
+  - `id`: el `operationId`.
+  - `grupo`: `x-sdk-group` partido en sus puntos (`["certificaciones", "v1"]`). `nombre`: `x-sdk-name` tal cual
+    (`anulacion_masiva.anular`); cada SDK le aplica su convención de nombres (decisión 1 de la guía).
+  - `resumen`: el `summary`, que documenta el método.
+  - De `metodo` a `reintentable`, los campos significan lo mismo que en el `Operacion` del SDK de Node
+    (`src/request.ts`): `enRuta` en el orden de la plantilla, `enQuery` y `enCuerpo` ordenados, `enCabecera` del
+    nombre en el SDK (la cabecera sin `X-`, en camelCase) a la cabecera HTTP, `cuerpo` `plano` o `ninguno`,
+    `idempotente` por `x-idempotente`, `ambiente` `no`, `query` o `ruta`, y `ambienteObligatorio` en toda operación
+    que recibe `ambiente`.
+  - `irreversible`: `true` solo si el contrato marca la operación con `x-irreversible: true`.
+  - `queryFija`: parámetros de query que el SDK envía siempre, con ese valor; el método no los ofrece (no están en
+    `enQuery` ni en `parametros`). Salen de [`scripts/catalog-overrides.mjs`](scripts/catalog-overrides.mjs), los
+    ajustes comunes a todos los SDK: hoy, `formato=json` en `respaldos_v1_descargar`.
+  - `parametros`: todo lo que recibe el método, por su nombre en el SDK: los de ruta, los de query, los de cabecera
+    (por su clave en `enCabecera`) y las propiedades del cuerpo. `requerido` es el del contrato: todo parámetro de
+    ruta; uno de query o de cabecera con `required: true`; una propiedad del cuerpo si el cuerpo es `required` y su
+    esquema la lista en `required`. `ambiente` no tiene trato especial aquí: lo dicen `ambiente` y
+    `ambienteObligatorio`. `descripcion` es la del contrato, o `null`.
+  - `respuesta`: el tipo del cuerpo JSON de la primera respuesta 2xx, o `null` si ninguna trae JSON.
+- **`enums`**: los esquemas con `x-enum-varnames`, ordenados por nombre. `valores` va en el orden del contrato, con el
+  nombre de `x-enum-varnames`, el valor de `enum` (en 1.19.0 todos son enteros) y la descripción de
+  `x-enum-descriptions`, o `null`.
+- **`esquemas`**: los modelos de `components.schemas` (objetos con propiedades), por nombre. Cada propiedad trae su
+  `tipo`, `requerido` (si el esquema la lista en `required`) y `descripcion`, o `null`. Los enums no van aquí; un
+  esquema que no es un modelo (un texto, un mapa) se escribe en línea donde se lo nombra.
+
+Un **tipo** es uno de:
+
+- `{"t": "texto"}`, `{"t": "entero"}`, `{"t": "numero"}`, `{"t": "booleano"}` o `{"t": "cualquiera"}`. Los `format`
+  (`int64`, `byte`, `date`, …) y los `enum` de texto sin `x-enum-varnames` no cambian el tipo: son `texto` o
+  `entero`.
+- `{"t": "ref", "nombre"}`: un modelo de `esquemas`. `{"t": "enum", "nombre"}`: uno de `enums`.
+- `{"t": "lista", "de": <tipo>}` o `{"t": "mapa", "de": <tipo>}` (un objeto con `additionalProperties`).
+- `{"t": "objeto", "propiedades": {…}}`: un objeto en línea, con propiedades como las de `esquemas`.
+
+Todos llevan `"anulable": true` cuando el valor puede ser `null`: `type` con `"null"` o `anyOf` de un esquema y
+`{"type": "null"}`.
 
 ## Licencia
 

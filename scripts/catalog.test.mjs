@@ -1,0 +1,255 @@
+// Pruebas del catálogo neutro (scripts/catalog.mjs) sobre el contrato 1.19.0, contra el SDK de Node de referencia.
+// Correr con `node --test "scripts/*.test.mjs"`.
+//
+// scripts/fixtures/openapi-1.19.0.json es el contract/openapi.json de enrolamiento-dotnet (1.19.0, el mismo de
+// enrolamiento-node v0.6.1). scripts/fixtures/node-0.6.1-operaciones.json es el `OPERACIONES` compilado de
+// enrolamiento-node v0.6.1, con las claves ordenadas. Se generó así, desde la raíz de este repositorio y con un
+// checkout de enrolamiento-node al lado (S es un directorio temporal):
+//
+//   git -C ../enrolamiento-node worktree add "$S/node-0.6.1" v0.6.1
+//   (cd "$S/node-0.6.1" && npm ci --ignore-scripts && npm run build)
+//   node -e '
+//     const ordenar = (v) => Array.isArray(v) ? v.map(ordenar) : v && typeof v === "object"
+//       ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])])) : v;
+//     import(process.argv[1]).then(({ OPERACIONES }) =>
+//       process.stdout.write(JSON.stringify(ordenar(OPERACIONES), null, 2) + "\n"));
+//   ' "$S/node-0.6.1/dist/generated/operations.js" > scripts/fixtures/node-0.6.1-operaciones.json
+//   git -C ../enrolamiento-node worktree remove "$S/node-0.6.1"
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { catalogo, serializar } from './catalog.mjs';
+
+const CONTRATO_ARCHIVO = fileURLToPath(new URL('fixtures/openapi-1.19.0.json', import.meta.url));
+const SCRIPT = fileURLToPath(new URL('catalog.mjs', import.meta.url));
+const CONTRATO = JSON.parse(await readFile(CONTRATO_ARCHIVO, 'utf8'));
+const NODE = JSON.parse(await readFile(new URL('fixtures/node-0.6.1-operaciones.json', import.meta.url), 'utf8'));
+
+/** Los campos del `Operacion` de Node (src/request.ts), que el catálogo tiene que reproducir tal cual. */
+const CAMPOS_DE_NODE = [
+  'id',
+  'metodo',
+  'ruta',
+  'enRuta',
+  'enQuery',
+  'enCabecera',
+  'enCuerpo',
+  'cuerpo',
+  'idempotente',
+  'ambiente',
+  'ambienteObligatorio',
+  'queryFija',
+  'reintentable',
+];
+
+const ENUMS = [
+  'Ambiente',
+  'ClasificacionError',
+  'EstadoCertificacion',
+  'EtapaCertificacion',
+  'PasoCertificacion',
+  'ReiniciarProceso',
+  'Set',
+];
+
+const CATALOGO = catalogo(CONTRATO);
+const porId = (id) => {
+  const op = CATALOGO.operaciones.find((o) => o.id === id);
+  assert.ok(op, `falta la operación ${id}`);
+  return op;
+};
+
+test('el catálogo de 1.19.0 tiene formato 1, la versión del contrato y 34 operaciones sin alias', () => {
+  assert.equal(CATALOGO.formato, 1);
+  assert.equal(CATALOGO.versionDelContrato, '1.19.0');
+  assert.equal(CATALOGO.operaciones.length, 34);
+  const alias = [];
+  for (const item of Object.values(CONTRATO.paths)) {
+    for (const op of Object.values(item)) if (op?.['x-alias-de'] !== undefined) alias.push(op.operationId);
+  }
+  assert.ok(alias.length > 0, 'el contrato de prueba tiene que traer algún alias');
+  for (const id of alias) assert.ok(!CATALOGO.operaciones.some((op) => op.id === id), `${id} es un alias`);
+  const ids = CATALOGO.operaciones.map((op) => op.id);
+  assert.deepEqual(ids, [...ids].sort(), 'las operaciones van ordenadas por id');
+});
+
+test('cada operación coincide con el OPERACIONES de Node 0.6.1 en los campos de su Operacion', () => {
+  assert.deepEqual(Object.keys(NODE).sort(), CATALOGO.operaciones.map((op) => op.id));
+  for (const [id, deNode] of Object.entries(NODE)) {
+    assert.deepEqual(Object.keys(deNode).sort(), [...CAMPOS_DE_NODE].sort(), `${id}: campos de Node`);
+    const op = porId(id);
+    const proyectada = Object.fromEntries(CAMPOS_DE_NODE.map((campo) => [campo, op[campo]]));
+    assert.deepStrictEqual(proyectada, deNode, id);
+  }
+});
+
+test('cada operación trae exactamente los campos del formato', () => {
+  const campos = [
+    ...CAMPOS_DE_NODE,
+    'grupo',
+    'nombre',
+    'resumen',
+    'irreversible',
+    'parametros',
+    'respuesta',
+  ].sort();
+  for (const op of CATALOGO.operaciones) assert.deepEqual(Object.keys(op).sort(), campos, op.id);
+});
+
+test('grupo, nombre e irreversible salen de x-sdk-group, x-sdk-name y x-irreversible', () => {
+  const anular = porId('caf_v1_anulacion_masiva_anular');
+  assert.deepEqual(anular.grupo, ['caf']);
+  assert.equal(anular.nombre, 'anulacion_masiva.anular');
+  assert.equal(anular.irreversible, true);
+  assert.equal(porId('caf_v1_anular').irreversible, true);
+  assert.equal(porId('caf_v1_descargar').irreversible, false);
+  assert.deepEqual(porId('certificaciones_v1_consultar').grupo, ['certificaciones', 'v1']);
+  assert.equal(typeof porId('certificaciones_v1_consultar').resumen, 'string');
+  assert.notEqual(porId('certificaciones_v1_consultar').resumen, '');
+});
+
+test('respaldos_v1_descargar envía formato=json fijo y no ofrece formato', () => {
+  const op = porId('respaldos_v1_descargar');
+  assert.deepEqual(op.queryFija, { formato: 'json' });
+  assert.ok(!op.enQuery.includes('formato'));
+  assert.ok(!Object.hasOwn(op.parametros, 'formato'));
+  assert.deepEqual(op.respuesta, { t: 'ref', nombre: 'DescargaDeRespaldo' });
+});
+
+test('los parámetros de una operación: ruta, query, cabeceras por su nombre en el SDK y cuerpo', () => {
+  const op = porId('caf_v1_descargar');
+  assert.deepEqual(Object.keys(op.parametros).sort(), [
+    ...op.enRuta,
+    ...op.enQuery,
+    ...Object.keys(op.enCabecera),
+    ...op.enCuerpo,
+  ].sort());
+  assert.deepEqual(op.parametros.rut, { tipo: { t: 'texto' }, requerido: true, descripcion: 'RUT de la empresa.' });
+  assert.deepEqual(op.parametros.cantidad.tipo, { t: 'entero' });
+  assert.deepEqual(op.parametros.ambiente.tipo, { t: 'enum', nombre: 'Ambiente' });
+  assert.equal(op.parametros.ambiente.requerido, false);
+  assert.deepEqual(op.parametros.descargarCafAntiguos.tipo, { t: 'booleano' });
+  assert.deepEqual(op.parametros.consultarSii.tipo, { t: 'texto' });
+  assert.equal(op.parametros.consultarSii.requerido, false);
+  // El cuerpo no es obligatorio (requestBody.required es false): sus propiedades tampoco.
+  assert.deepEqual(op.parametros.Data, {
+    tipo: { t: 'texto' },
+    requerido: false,
+    descripcion: CONTRATO.components.schemas.Certificado.properties.Data.description,
+  });
+  const sesion = porId('portabilidad_v1_sesiones');
+  for (const nombre of CONTRATO.components.schemas.NuevaSesionDePortabilidad.required) {
+    assert.equal(sesion.parametros[nombre].requerido, true, nombre);
+  }
+});
+
+test('tipos: anulables, listas, mapas, objetos en línea y respuestas que no son JSON de objeto', () => {
+  const { esquemas } = CATALOGO;
+  assert.deepEqual(esquemas.Estadisticas.propiedades.Total.tipo, { t: 'entero' });
+  assert.deepEqual(esquemas.Estadisticas.propiedades.PorEstado.tipo, {
+    t: 'mapa',
+    de: { t: 'entero' },
+    anulable: true,
+  });
+  assert.deepEqual(esquemas.DetalleDeCaf.propiedades.Rangos.tipo, {
+    t: 'ref',
+    nombre: 'RangosPorEstado',
+    anulable: true,
+  });
+  assert.equal(
+    esquemas.DetalleDeCaf.propiedades.Rangos.descripcion,
+    CONTRATO.components.schemas.DetalleDeCaf.properties.Rangos.description,
+  );
+  assert.equal(esquemas.DatosReiniciar.propiedades.Paso.descripcion, null);
+  assert.deepEqual(esquemas.DatosReiniciar.propiedades.Paso.tipo, { t: 'enum', nombre: 'ReiniciarProceso' });
+  const documentos = esquemas.Respaldo.propiedades.documentos.tipo;
+  assert.equal(documentos.t, 'objeto');
+  assert.deepEqual(documentos.propiedades.emitidos.tipo, { t: 'entero', anulable: true });
+  assert.equal(documentos.propiedades.emitidos.requerido, true);
+  assert.deepEqual(porId('certificaciones_v1_buscar').respuesta, {
+    t: 'lista',
+    de: { t: 'ref', nombre: 'Certificacion' },
+  });
+  assert.deepEqual(porId('certificaciones_v1_iniciar').respuesta, { t: 'booleano' });
+  assert.ok(!Object.hasOwn(esquemas, 'Ambiente'), 'los enums no van en esquemas');
+});
+
+test('los 7 enums enteros, con los nombres de x-enum-varnames', () => {
+  assert.deepEqual(CATALOGO.enums.map((e) => e.nombre), ENUMS);
+  for (const e of CATALOGO.enums) {
+    const esquema = CONTRATO.components.schemas[e.nombre];
+    assert.deepEqual(e.valores.map((v) => v.nombre), esquema['x-enum-varnames'], e.nombre);
+    assert.deepEqual(e.valores.map((v) => v.valor), esquema.enum, e.nombre);
+    for (const v of e.valores) {
+      assert.ok(Number.isInteger(v.valor), `${e.nombre}.${v.nombre}`);
+      assert.ok(v.descripcion === null || typeof v.descripcion === 'string', `${e.nombre}.${v.nombre}`);
+    }
+  }
+  const completada = CATALOGO.enums
+    .find((e) => e.nombre === 'EstadoCertificacion')
+    .valores.find((v) => v.nombre === 'Completada');
+  assert.equal(completada.valor, 2);
+});
+
+test('toda respuesta y todo ref o enum de los tipos apunta a algo que existe en el catálogo', () => {
+  const enums = new Set(CATALOGO.enums.map((e) => e.nombre));
+  let refs = 0;
+  /** @param {any} tipo @param {string} donde */
+  const revisar = (tipo, donde) => {
+    assert.ok(tipo && typeof tipo.t === 'string', donde);
+    if (tipo.t === 'ref') {
+      refs++;
+      assert.ok(Object.hasOwn(CATALOGO.esquemas, tipo.nombre), `${donde}: ${tipo.nombre} no está en esquemas`);
+    }
+    if (tipo.t === 'enum') assert.ok(enums.has(tipo.nombre), `${donde}: ${tipo.nombre} no está en enums`);
+    if (tipo.t === 'lista' || tipo.t === 'mapa') revisar(tipo.de, `${donde}[]`);
+    if (tipo.t === 'objeto') {
+      for (const [n, p] of Object.entries(tipo.propiedades)) revisar(p.tipo, `${donde}.${n}`);
+    }
+  };
+  for (const op of CATALOGO.operaciones) {
+    if (op.respuesta !== null) revisar(op.respuesta, `${op.id} respuesta`);
+    for (const [n, p] of Object.entries(op.parametros)) revisar(p.tipo, `${op.id} ${n}`);
+  }
+  for (const [nombre, esquema] of Object.entries(CATALOGO.esquemas)) {
+    for (const [n, p] of Object.entries(esquema.propiedades)) revisar(p.tipo, `${nombre}.${n}`);
+  }
+  assert.ok(refs > 0);
+});
+
+test('una operación sin x-sdk-name hace fallar el catálogo con un error que la nombra', () => {
+  const contrato = structuredClone(CONTRATO);
+  delete contrato.paths['/v1/caf/{rut}/descargar/{tipoDocumento}/{cantidad}'].post['x-sdk-name'];
+  assert.throws(() => catalogo(contrato), /caf_v1_descargar: x-sdk-name/);
+});
+
+test('un override que nombra una operación que no existe hace fallar el catálogo', () => {
+  assert.throws(() => catalogo(CONTRATO, { no_existe: { motivo: 'prueba' } }), /no_existe/);
+});
+
+test('la salida es la misma byte a byte en dos corridas y no depende del orden del contrato', () => {
+  const primera = execFileSync(process.execPath, [SCRIPT, CONTRATO_ARCHIVO], { encoding: 'utf8' });
+  const segunda = execFileSync(process.execPath, [SCRIPT, CONTRATO_ARCHIVO], { encoding: 'utf8' });
+  assert.equal(primera, segunda);
+  assert.ok(primera.endsWith('}\n'));
+  assert.equal(primera, serializar(CATALOGO));
+
+  /** @param {any} v */
+  const ordenar = (v) =>
+    Array.isArray(v)
+      ? v.map(ordenar)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordenar(v[k])]))
+        : v;
+  assert.equal(primera, `${JSON.stringify(ordenar(JSON.parse(primera)), null, 2)}\n`, 'claves ordenadas');
+
+  /** @param {Record<string, unknown>} objeto */
+  const alReves = (objeto) => Object.fromEntries(Object.entries(objeto).reverse());
+  const desordenado = structuredClone(CONTRATO);
+  desordenado.paths = alReves(desordenado.paths);
+  desordenado.components.schemas = alReves(desordenado.components.schemas);
+  assert.equal(serializar(catalogo(desordenado)), primera);
+});
