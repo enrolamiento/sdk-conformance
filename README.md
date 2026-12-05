@@ -198,13 +198,14 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
   - `respuesta`: el tipo del cuerpo JSON de la primera respuesta 2xx, o `null` si ninguna trae JSON.
 - **`enums`**: los esquemas con `x-enum-varnames`, ordenados por nombre. `descripcion` es la del esquema, o `null`.
   `valores` va en el orden del contrato, con el nombre de `x-enum-varnames`, el valor de `enum` (en 1.19.0 todos son
-  enteros) y la descripción de `x-enum-descriptions`, o `null`.
+  enteros) y la descripción de `x-enum-descriptions`, o `null`. Un enum sin valores (`enum: []`) es un error.
 - **`esquemas`**: los modelos de `components.schemas` (objetos con propiedades), por nombre. `descripcion` es la del
   esquema, o `null`. Cada propiedad trae su `tipo`, `requerido` (si el esquema la lista en `required`) y
   `descripcion`, o `null`. Los enums no van aquí; un esquema que no es un modelo (un texto, un mapa) se escribe en
-  línea donde se lo nombra. Un objeto con `properties` que además admite otras claves (un esquema o `true` en
-  `additionalProperties`) es un error: el catálogo no tiene un tipo que dé las dos cosas, y no las pierde en
-  silencio. `additionalProperties: false` sí se acepta.
+  línea donde se lo nombra. Un objeto con `properties` que además admite otras claves (un esquema o `true` explícito
+  en `additionalProperties`) es un error: el catálogo no tiene un tipo que dé las dos cosas, y no las pierde en
+  silencio. `additionalProperties: false` sí se acepta; en un objeto con `properties`, no traer
+  `additionalProperties` se trata como `false`: el objeto da solo sus propiedades.
 
 Toda `descripcion` del catálogo está siempre: es un texto o `null`, nunca falta.
 
@@ -213,17 +214,37 @@ Un **tipo** es uno de:
 - `{"t": "texto"}`, `{"t": "entero"}`, `{"t": "numero"}`, `{"t": "booleano"}` o `{"t": "cualquiera"}`. Los `format`
   (`int64`, `byte`, `date`, …) no cambian el tipo.
 - `{"t": "texto", "valores": [...]}`: un `enum` de texto en línea, sin `x-enum-varnames` (`Respaldo.estado`), con
-  los valores permitidos en el orden del contrato; un `null` de `enum` no va en `valores`, va como `anulable`
-  (aunque `type` no traiga `null`). Un `enum` que no deja ningún texto (`[null]` o `[]`) es un error: un valor que
-  solo puede ser `null` no es un tipo del catálogo, y un texto sin `valores` aceptaría cualquier texto.
+  los valores permitidos en el orden del contrato. El contrato es OpenAPI 3.1 (JSON Schema 2020-12), donde `type` y
+  `enum` se cumplen a la vez: un `null` en `enum` solo se acepta si el esquema admite null (`"null"` en `type` o
+  `nullable: true`); entonces no va en `valores` y el tipo es `anulable`. Si el esquema no admite null, ese `null`
+  es un error. También son errores:
+  - un `enum` que no deja ningún texto (`[]`, o `[null]` en un esquema anulable): un texto sin `valores` aceptaría
+    cualquier texto;
+  - un `enum` en línea de otro `type` (`integer`, `number`, `boolean`, …): el catálogo solo traduce enums en línea
+    de texto; los demás van como esquemas con `x-enum-varnames`;
+  - un `enum` sin `type`: el catálogo no sabe de qué tipo son sus valores.
+
 - `{"t": "ref", "nombre"}`: un modelo de `esquemas`. `{"t": "enum", "nombre"}`: uno de `enums`.
 - `{"t": "lista", "de": <tipo>}` o `{"t": "mapa", "de": <tipo>}` (un objeto con `additionalProperties`). Un mapa
   cuyo `propertyNames` enumera sus claves trae además `"claves": [...]`, en el orden del contrato
   (`Estadisticas.PorEstado`); como en `valores`, sin `null` y con al menos una.
 - `{"t": "objeto", "propiedades": {…}}`: un objeto en línea, con propiedades como las de `esquemas`.
 
-Todos llevan `"anulable": true` cuando el valor puede ser `null`: `type` con `"null"`, `anyOf` de un esquema y
-`{"type": "null"}` o, en un texto, un `null` en su `enum`.
+Todos llevan `"anulable": true` cuando el valor puede ser `null`. Un esquema es anulable si:
+
+- su `type` es una lista con `"null"` (`["string", "null"]`; `"type": "null"` solo es un error), o trae
+  `nullable: true`;
+- trae `anyOf` u `oneOf` con un solo esquema que no es `{"type": "null"}` y además alguna rama `{"type": "null"}`,
+  o es anulable por la regla anterior; si no, el tipo es el del único esquema, con su `anulable`. Más de un esquema
+  que no es `{"type": "null"}` es un error;
+- trae `allOf` con un solo esquema (más de uno es un error) y es anulable por la primera regla; si no, el tipo es
+  el de ese esquema, con su `anulable`. Una rama `{"type": "null"}` en `allOf` no hace anulable nada: es el error de
+  `type` null solo;
+- es un `$ref` a un enum o a un modelo, y el esquema nombrado es anulable por la primera regla. Un `$ref` a otro
+  esquema da el tipo de ese esquema, con su `anulable`. Para el tipo, las claves junto a un `$ref` (como
+  `nullable`) no se leen.
+
+Un `null` en `enum` no hace anulable nada: es un error si el esquema no lo es (ver los enums de texto, arriba).
 
 ## Licencia
 

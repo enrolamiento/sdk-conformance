@@ -289,20 +289,35 @@ test('un modelo con properties y un esquema en additionalProperties hace fallar 
   assert.throws(() => catalogo(contrato), /esquema ConExtras: tiene properties y un esquema en additionalProperties/);
 });
 
-test('un null en un enum de texto en línea da el tipo anulable, aunque type no traiga null', () => {
+test('un null en un enum solo se acepta si el esquema admite null, y entonces da el tipo anulable', () => {
   const contrato = structuredClone(CONTRATO);
   contrato.components.schemas.ConEnumNulo = {
     type: 'object',
     properties: {
-      a: { type: 'string', enum: ['x', null, 'y'] },
       b: { type: ['string', 'null'], enum: ['x', null] },
       c: { type: 'string', enum: ['x'] },
+      d: { type: 'string', nullable: true, enum: ['x', null] },
     },
   };
   const { propiedades } = catalogo(contrato).esquemas.ConEnumNulo;
-  assert.deepEqual(propiedades.a.tipo, { t: 'texto', valores: ['x', 'y'], anulable: true });
   assert.deepEqual(propiedades.b.tipo, { t: 'texto', valores: ['x'], anulable: true });
   assert.deepEqual(propiedades.c.tipo, { t: 'texto', valores: ['x'] });
+  assert.deepEqual(propiedades.d.tipo, { t: 'texto', valores: ['x'], anulable: true });
+
+  // En OpenAPI 3.1 (JSON Schema 2020-12) se cumplen type y enum a la vez: con type sin null, ese null no es válido.
+  for (const a of [
+    { type: 'string', enum: ['x', null, 'y'] },
+    { type: 'string', enum: [null] },
+    { type: 'integer', enum: [1, null] },
+  ]) {
+    const malo = structuredClone(CONTRATO);
+    malo.components.schemas.ConEnumNulo = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(malo),
+      /esquema ConEnumNulo\.a: el enum trae null, pero el esquema no admite null/,
+      JSON.stringify(a),
+    );
+  }
 });
 
 test('properties con additionalProperties: true hace fallar el catálogo, en un modelo y en línea', () => {
@@ -330,17 +345,19 @@ test('properties con additionalProperties: true hace fallar el catálogo, en un 
   assert.deepEqual(Object.keys(catalogo(sinExtras).esquemas.SinExtras.propiedades), ['a']);
 });
 
-test('un enum en línea sin ningún texto (solo null, o vacío) hace fallar el catálogo', () => {
-  for (const enumerado of [[null], []]) {
-    for (const type of ['string', ['string', 'null']]) {
-      const contrato = structuredClone(CONTRATO);
-      contrato.components.schemas.SoloNulo = { type: 'object', properties: { a: { type, enum: enumerado } } };
-      assert.throws(
-        () => catalogo(contrato),
-        /esquema SoloNulo\.a: el enum en línea no tiene ningún valor de texto/,
-        `${JSON.stringify(type)} con enum ${JSON.stringify(enumerado)}`,
-      );
-    }
+test('un enum en línea sin ningún texto (vacío, o solo null en un esquema anulable) hace fallar el catálogo', () => {
+  for (const [type, enumerado] of [
+    ['string', []],
+    [['string', 'null'], []],
+    [['string', 'null'], [null]],
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.SoloNulo = { type: 'object', properties: { a: { type, enum: enumerado } } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema SoloNulo\.a: el enum en línea no tiene ningún valor de texto/,
+      `${JSON.stringify(type)} con enum ${JSON.stringify(enumerado)}`,
+    );
   }
   const claves = structuredClone(CONTRATO);
   claves.components.schemas.MapaSinClaves = {
@@ -351,6 +368,41 @@ test('un enum en línea sin ningún texto (solo null, o vacío) hace fallar el c
     () => catalogo(claves),
     /esquema MapaSinClaves\.m propertyNames: el enum en línea no tiene ningún valor de texto/,
   );
+});
+
+test('un enum en línea que no es de texto hace fallar el catálogo', () => {
+  for (const a of [
+    { type: 'integer', enum: [1, 2] },
+    { type: 'number', enum: [1.5] },
+    { type: 'boolean', enum: [true] },
+    { type: ['integer', 'null'], enum: [1, null] },
+  ]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.EnumNoTexto = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema EnumNoTexto\.a: enum en línea con type "(integer|number|boolean)": el catálogo solo traduce enums/,
+      JSON.stringify(a),
+    );
+  }
+});
+
+test('un enum sin type hace fallar el catálogo', () => {
+  for (const a of [{ enum: ['a', null] }, { enum: ['a'] }, { enum: [1] }]) {
+    const contrato = structuredClone(CONTRATO);
+    contrato.components.schemas.EnumSinType = { type: 'object', properties: { a } };
+    assert.throws(
+      () => catalogo(contrato),
+      /esquema EnumSinType\.a: enum sin type: el catálogo no sabe de qué tipo son sus valores/,
+      JSON.stringify(a),
+    );
+  }
+});
+
+test('un enum con x-enum-varnames y sin valores hace fallar el catálogo', () => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.components.schemas.EnumVacio = { type: 'integer', enum: [], 'x-enum-varnames': [] };
+  assert.throws(() => catalogo(contrato), /esquema EnumVacio: enum no tiene valores/);
 });
 
 test('dos métodos que solo difieren en la convención de nombres chocan', () => {

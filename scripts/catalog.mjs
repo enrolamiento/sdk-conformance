@@ -531,16 +531,35 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
   }
   // Sin `type`: un objeto si trae propiedades; si no, cualquier valor.
   const tipo = tipos[0] ?? (esquema.properties !== undefined ? 'object' : undefined);
+  if (esquema.enum !== undefined) {
+    // En OpenAPI 3.1 (JSON Schema 2020-12) se cumplen `type` y `enum` a la vez: un `null` del enum solo vale si el
+    // esquema admite null. Y el catálogo solo traduce enums en línea de texto; los demás van con `x-enum-varnames`.
+    if (esquema.type === undefined && tipo === undefined) {
+      errores.push(`${contexto}: enum sin type: el catálogo no sabe de qué tipo son sus valores`);
+      return cualquiera;
+    }
+    if (Array.isArray(esquema.enum) && esquema.enum.includes(null) && !anulable) {
+      errores.push(
+        `${contexto}: el enum trae null, pero el esquema no admite null (ni null en type ni nullable: true)`,
+      );
+      return cualquiera;
+    }
+    if (tipo !== undefined && tipo !== 'string') {
+      errores.push(
+        `${contexto}: enum en línea con type ${JSON.stringify(tipo)}: el catálogo solo traduce enums en línea de texto`,
+      );
+      return cualquiera;
+    }
+  }
   switch (tipo) {
     case undefined:
       if (esquema.type === 'null') errores.push(`${contexto}: type null solo, fuera de un anyOf`);
       return cualquiera;
     case 'string': {
-      // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos. Un `null` en el
-      // enum no va en `valores`: hace anulable el tipo, aunque `type` no traiga `null`.
+      // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos. El `null` de un
+      // enum anulable (ver arriba) no va en `valores`: lo dice `anulable`.
       const valores = textosDelEnum(esquema, contexto, errores);
-      const nuloEnEnum = Array.isArray(esquema.enum) && esquema.enum.includes(null);
-      return conNulo(valores === undefined ? { t: 'texto' } : { t: 'texto', valores }, anulable || nuloEnEnum);
+      return conNulo(valores === undefined ? { t: 'texto' } : { t: 'texto', valores }, anulable);
     }
     case 'integer':
       return conNulo({ t: 'entero' }, anulable);
@@ -768,6 +787,10 @@ function leerEnums(contrato, errores) {
     }
     if (!Array.isArray(nombres) || !Array.isArray(valores) || nombres.length !== valores.length) {
       errores.push(`esquema ${nombre}: x-enum-varnames y enum no tienen el mismo largo`);
+      continue;
+    }
+    if (valores.length === 0) {
+      errores.push(`esquema ${nombre}: enum no tiene valores`);
       continue;
     }
     const malNombrados = nombres.filter((n, i) => typeof n !== 'string' || !IDENTIFICADOR.test(n) || nombres.indexOf(n) !== i);
