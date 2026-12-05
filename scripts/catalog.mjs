@@ -24,9 +24,11 @@ const IDENTIFICADOR = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ESQUEMAS = '#/components/schemas/';
 
 /**
- * @typedef {{ t: 'texto' | 'entero' | 'numero' | 'booleano' | 'cualquiera', anulable?: true }
+ * @typedef {{ t: 'texto', valores?: string[], anulable?: true }
+ *   | { t: 'entero' | 'numero' | 'booleano' | 'cualquiera', anulable?: true }
  *   | { t: 'ref' | 'enum', nombre: string, anulable?: true }
- *   | { t: 'lista' | 'mapa', de: Tipo, anulable?: true }
+ *   | { t: 'lista', de: Tipo, anulable?: true }
+ *   | { t: 'mapa', de: Tipo, claves?: string[], anulable?: true }
  *   | { t: 'objeto', propiedades: Record<string, Propiedad>, anulable?: true }} Tipo
  */
 
@@ -63,7 +65,14 @@ const ESQUEMAS = '#/components/schemas/';
 /**
  * @typedef {object} Enum
  * @property {string} nombre
+ * @property {string | null} descripcion la del esquema del enum, o `null`
  * @property {{ nombre: string, valor: number | string, descripcion: string | null }[]} valores
+ */
+
+/**
+ * @typedef {object} Esquema
+ * @property {string | null} descripcion la del esquema, o `null`
+ * @property {Record<string, Propiedad>} propiedades
  */
 
 /**
@@ -72,7 +81,7 @@ const ESQUEMAS = '#/components/schemas/';
  * @property {string} versionDelContrato
  * @property {Operacion[]} operaciones
  * @property {Enum[]} enums
- * @property {Record<string, { propiedades: Record<string, Propiedad> }>} esquemas
+ * @property {Record<string, Esquema>} esquemas
  */
 
 /**
@@ -391,7 +400,8 @@ function descripcionDe(objeto) {
 /**
  * Si un esquema de `components.schemas` es un modelo: un objeto con propiedades, o un objeto sin propiedades ni
  * `additionalProperties`. Un modelo va en `esquemas` y se nombra con `ref`; un esquema que no lo es (un texto, un
- * mapa) se escribe en línea donde se lo nombra.
+ * mapa) se escribe en línea donde se lo nombra. Un modelo con un esquema en `additionalProperties` es un error
+ * (`conAdicionales`).
  * @param {any} esquema
  */
 function esModelo(esquema) {
@@ -400,6 +410,34 @@ function esModelo(esquema) {
   if (!tipos.includes('object')) return false;
   const adicionales = esquema.additionalProperties;
   return esquema.properties !== undefined || adicionales === undefined || adicionales === false;
+}
+
+/**
+ * Si un objeto trae `properties` y además un esquema en `additionalProperties`: el catálogo no tiene un tipo que dé
+ * las dos cosas, así que lo rechaza en vez de perder las claves adicionales.
+ * @param {any} esquema
+ */
+function conAdicionales(esquema) {
+  const adicionales = esquema?.additionalProperties;
+  return esquema?.properties !== undefined && adicionales !== null && typeof adicionales === 'object';
+}
+
+/**
+ * Los textos de un `enum` en línea, en el orden del contrato y sin `null`; `undefined` si el esquema no trae `enum`.
+ * Anota un error si alguno no es un texto.
+ * @param {any} esquema
+ * @param {string} contexto
+ * @param {string[]} errores
+ * @returns {string[] | undefined}
+ */
+function textosDelEnum(esquema, contexto, errores) {
+  if (esquema?.enum === undefined) return undefined;
+  const valores = Array.isArray(esquema.enum) ? esquema.enum.filter((v) => v !== null) : undefined;
+  if (valores === undefined || !valores.every((v) => typeof v === 'string')) {
+    errores.push(`${contexto}: el enum en línea tiene valores que no son textos`);
+    return undefined;
+  }
+  return valores;
 }
 
 /**
@@ -484,8 +522,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
     case undefined:
       if (esquema.type === 'null') errores.push(`${contexto}: type null solo, fuera de un anyOf`);
       return cualquiera;
-    case 'string':
-      return conNulo({ t: 'texto' }, anulable);
+    case 'string': {
+      // Un enum de texto sin `x-enum-varnames` sigue siendo un texto, con sus valores permitidos.
+      const valores = textosDelEnum(esquema, contexto, errores);
+      return conNulo(valores === undefined ? { t: 'texto' } : { t: 'texto', valores }, anulable);
+    }
     case 'integer':
       return conNulo({ t: 'entero' }, anulable);
     case 'number':
@@ -496,6 +537,10 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
       return conNulo({ t: 'lista', de: leerTipo(contrato, esquema.items, `${contexto}[]`, errores, profundidad + 1) }, anulable);
     case 'object': {
       const adicionales = esquema.additionalProperties;
+      if (conAdicionales(esquema)) {
+        errores.push(`${contexto}: tiene properties y un esquema en additionalProperties, y el catálogo no sabe dar las dos`);
+        return cualquiera;
+      }
       if (esquema.properties !== undefined) {
         const propiedades = leerPropiedades(contrato, esquema, contexto, errores, profundidad + 1);
         return conNulo({ t: 'objeto', propiedades }, anulable);
@@ -504,7 +549,13 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
         adicionales !== null && typeof adicionales === 'object'
           ? leerTipo(contrato, adicionales, `${contexto}{}`, errores, profundidad + 1)
           : cualquiera;
-      return conNulo({ t: 'mapa', de }, anulable);
+      // Las claves permitidas, si `propertyNames` las enumera.
+      const claves = textosDelEnum(
+        resolver(contrato, esquema.propertyNames, contexto, errores),
+        `${contexto} propertyNames`,
+        errores,
+      );
+      return conNulo(claves === undefined ? { t: 'mapa', de } : { t: 'mapa', de, claves }, anulable);
     }
     default:
       errores.push(`${contexto}: type ${JSON.stringify(tipo)} no soportado`);
@@ -539,29 +590,41 @@ function leerPropiedades(contrato, esquema, contexto, errores, profundidad = 0) 
  * Los modelos de `components.schemas` (ver `esModelo`), por nombre.
  * @param {any} contrato
  * @param {string[]} errores
- * @returns {Record<string, { propiedades: Record<string, Propiedad> }>}
+ * @returns {Record<string, Esquema>}
  */
 function leerEsquemas(contrato, errores) {
   const esquemas = contrato?.components?.schemas ?? {};
-  /** @type {Record<string, { propiedades: Record<string, Propiedad> }>} */
+  /** @type {Record<string, Esquema>} */
   const modelos = {};
   for (const nombre of Object.keys(esquemas).sort()) {
     if (!esModelo(esquemas[nombre])) continue;
-    modelos[nombre] = { propiedades: leerPropiedades(contrato, esquemas[nombre], `esquema ${nombre}`, errores) };
+    if (conAdicionales(esquemas[nombre])) {
+      errores.push(`esquema ${nombre}: tiene properties y un esquema en additionalProperties, y el catálogo no sabe dar las dos`);
+      continue;
+    }
+    modelos[nombre] = {
+      descripcion: descripcionDe(esquemas[nombre]),
+      propiedades: leerPropiedades(contrato, esquemas[nombre], `esquema ${nombre}`, errores),
+    };
   }
   return modelos;
 }
 
 /**
  * Anota un error si dos operaciones dan el mismo método o si un método se llama como un grupo del mismo nivel. Los
- * nombres se comparan partidos en sus `.` y `_` y en minúsculas, porque así los ve cualquier convención de nombres
- * de un SDK (`detalle_folios.todos` y `detalle_folios_todos` serían el mismo método).
+ * nombres se comparan partidos en sus `.`, sus `_` y sus cambios de minúscula a mayúscula, y en minúsculas, porque
+ * así los ve cualquier convención de nombres de un SDK (`detalle_folios.todos`, `detalle_folios_todos` y
+ * `detalleFoliosTodos` serían el mismo método).
  * @param {Operacion[]} operaciones
  * @param {string[]} errores
  */
 function armarArbol(operaciones, errores) {
   /** @param {string} nombre */
-  const normalizar = (nombre) => nombre.split(/[._]/).map((parte) => parte.toLowerCase()).join('_');
+  const normalizar = (nombre) =>
+    nombre
+      .split(/[._]|(?<=[a-z0-9])(?=[A-Z])/)
+      .map((parte) => parte.toLowerCase())
+      .join('_');
   /** @type {Map<string, Operacion>} método normalizado, con su grupo, por la operación que lo da */
   const metodos = new Map();
   /** @type {Set<string>} grupos normalizados, con su camino */
@@ -703,6 +766,7 @@ function leerEnums(contrato, errores) {
     }
     enums.push({
       nombre,
+      descripcion: descripcionDe(esquema),
       valores: nombres.map((n, i) => ({
         nombre: n,
         valor: valores[i],

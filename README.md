@@ -159,8 +159,10 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
     "parametros": {"rut": {"tipo": {"t": "texto"}, "requerido": true, "descripcion": "RUT de la empresa."}},
     "respuesta": {"t": "texto"}
   }],
-  "enums": [{"nombre": "EstadoCertificacion", "valores": [{"nombre": "Completada", "valor": 2, "descripcion": "…"}]}],
-  "esquemas": {"Estadisticas": {"propiedades": {"Total": {"tipo": {"t": "entero"}, "requerido": false, "descripcion": "…"}}}}
+  "enums": [{"nombre": "EstadoCertificacion", "descripcion": "…",
+             "valores": [{"nombre": "Completada", "valor": 2, "descripcion": "…"}]}],
+  "esquemas": {"Estadisticas": {"descripcion": "Estadisticas de las certificaciones.",
+                                "propiedades": {"Total": {"tipo": {"t": "entero"}, "requerido": false, "descripcion": "…"}}}}
 }
 ```
 
@@ -172,7 +174,10 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
 - **`operaciones`**: una por operación del contrato, ordenadas por `id`. Las que son alias (`x-alias-de`) no están.
   - `id`: el `operationId`.
   - `grupo`: `x-sdk-group` partido en sus puntos (`["certificaciones", "v1"]`). `nombre`: `x-sdk-name` tal cual
-    (`anulacion_masiva.anular`); cada SDK le aplica su convención de nombres (decisión 1 de la guía).
+    (`anulacion_masiva.anular`); cada SDK le aplica su convención de nombres (decisión 1 de la guía). El catálogo
+    falla si dos operaciones dan el mismo método, o un método se llama como un grupo del mismo nivel, en cualquier
+    convención: compara los nombres partidos en `.`, `_` y cada paso de minúscula a mayúscula, sin distinguir
+    mayúsculas (`detalle_folios` y `detalleFolios` chocan).
   - `resumen`: el `summary`, que documenta el método.
   - De `metodo` a `reintentable`, los campos significan lo mismo que en el `Operacion` del SDK de Node
     (`src/request.ts`): `enRuta` en el orden de la plantilla, `enQuery` y `enCuerpo` ordenados, `enCabecera` del
@@ -187,22 +192,31 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
     (por su clave en `enCabecera`) y las propiedades del cuerpo. `requerido` es el del contrato: todo parámetro de
     ruta; uno de query o de cabecera con `required: true`; una propiedad del cuerpo si el cuerpo es `required` y su
     esquema la lista en `required`. `ambiente` no tiene trato especial aquí: lo dicen `ambiente` y
-    `ambienteObligatorio`. `descripcion` es la del contrato, o `null`.
+    `ambienteObligatorio`. `descripcion` es la del contrato, o `null`. Los `default` del contrato no están, a
+    propósito: un SDK nunca envía un valor por omisión que el llamador no dio (por ejemplo, nunca un `ambiente`;
+    decisión 2 de la guía), y la API aplica los suyos.
   - `respuesta`: el tipo del cuerpo JSON de la primera respuesta 2xx, o `null` si ninguna trae JSON.
-- **`enums`**: los esquemas con `x-enum-varnames`, ordenados por nombre. `valores` va en el orden del contrato, con el
-  nombre de `x-enum-varnames`, el valor de `enum` (en 1.19.0 todos son enteros) y la descripción de
-  `x-enum-descriptions`, o `null`.
-- **`esquemas`**: los modelos de `components.schemas` (objetos con propiedades), por nombre. Cada propiedad trae su
-  `tipo`, `requerido` (si el esquema la lista en `required`) y `descripcion`, o `null`. Los enums no van aquí; un
-  esquema que no es un modelo (un texto, un mapa) se escribe en línea donde se lo nombra.
+- **`enums`**: los esquemas con `x-enum-varnames`, ordenados por nombre. `descripcion` es la del esquema, o `null`.
+  `valores` va en el orden del contrato, con el nombre de `x-enum-varnames`, el valor de `enum` (en 1.19.0 todos son
+  enteros) y la descripción de `x-enum-descriptions`, o `null`.
+- **`esquemas`**: los modelos de `components.schemas` (objetos con propiedades), por nombre. `descripcion` es la del
+  esquema, o `null`. Cada propiedad trae su `tipo`, `requerido` (si el esquema la lista en `required`) y
+  `descripcion`, o `null`. Los enums no van aquí; un esquema que no es un modelo (un texto, un mapa) se escribe en
+  línea donde se lo nombra. Un objeto con `properties` y además un esquema en `additionalProperties` es un error: el
+  catálogo no tiene un tipo que dé las dos cosas.
+
+Toda `descripcion` del catálogo está siempre: es un texto o `null`, nunca falta.
 
 Un **tipo** es uno de:
 
 - `{"t": "texto"}`, `{"t": "entero"}`, `{"t": "numero"}`, `{"t": "booleano"}` o `{"t": "cualquiera"}`. Los `format`
-  (`int64`, `byte`, `date`, …) y los `enum` de texto sin `x-enum-varnames` no cambian el tipo: son `texto` o
-  `entero`.
+  (`int64`, `byte`, `date`, …) no cambian el tipo.
+- `{"t": "texto", "valores": [...]}`: un `enum` de texto en línea, sin `x-enum-varnames` (`Respaldo.estado`), con
+  los valores permitidos en el orden del contrato; un `null` de `enum` no va en `valores`, va como `anulable`.
 - `{"t": "ref", "nombre"}`: un modelo de `esquemas`. `{"t": "enum", "nombre"}`: uno de `enums`.
-- `{"t": "lista", "de": <tipo>}` o `{"t": "mapa", "de": <tipo>}` (un objeto con `additionalProperties`).
+- `{"t": "lista", "de": <tipo>}` o `{"t": "mapa", "de": <tipo>}` (un objeto con `additionalProperties`). Un mapa
+  cuyo `propertyNames` enumera sus claves trae además `"claves": [...]`, en el orden del contrato
+  (`Estadisticas.PorEstado`).
 - `{"t": "objeto", "propiedades": {…}}`: un objeto en línea, con propiedades como las de `esquemas`.
 
 Todos llevan `"anulable": true` cuando el valor puede ser `null`: `type` con `"null"` o `anyOf` de un esquema y

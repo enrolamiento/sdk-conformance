@@ -152,6 +152,7 @@ test('tipos: anulables, listas, mapas, objetos en línea y respuestas que no son
   assert.deepEqual(esquemas.Estadisticas.propiedades.PorEstado.tipo, {
     t: 'mapa',
     de: { t: 'entero' },
+    claves: ['Creada', 'EnProgreso', 'Completada', 'Error'],
     anulable: true,
   });
   assert.deepEqual(esquemas.DetalleDeCaf.propiedades.Rangos.tipo, {
@@ -175,6 +176,52 @@ test('tipos: anulables, listas, mapas, objetos en línea y respuestas que no son
   });
   assert.deepEqual(porId('certificaciones_v1_iniciar').respuesta, { t: 'booleano' });
   assert.ok(!Object.hasOwn(esquemas, 'Ambiente'), 'los enums no van en esquemas');
+});
+
+test('los enums de texto en línea dan texto con sus valores, en el orden del contrato y sin null', () => {
+  const { Respaldo, NuevaSesionDePortabilidad } = CATALOGO.esquemas;
+  assert.deepEqual(Respaldo.propiedades.estado.tipo, {
+    t: 'texto',
+    valores: ['en_proceso', 'listo', 'fallido', 'vencido'],
+  });
+  assert.deepEqual(Respaldo.propiedades.catalogo.tipo, {
+    t: 'texto',
+    valores: ['normalizado', 'sin_normalizar'],
+    anulable: true,
+  });
+  assert.deepEqual(
+    NuevaSesionDePortabilidad.propiedades.escenario.tipo.valores,
+    CONTRATO.components.schemas.NuevaSesionDePortabilidad.properties.escenario.enum.filter((v) => v !== null),
+  );
+  assert.deepEqual(porId('portabilidad_v1_sesiones').parametros.escenario.tipo.valores, [
+    'camino_feliz',
+    'certificado_no_administrador',
+    'conflicto',
+    'respaldo_en_curso',
+    'resolucion_emitida',
+  ]);
+});
+
+test('cada enum y cada esquema trae la descripción del contrato, o null', () => {
+  assert.equal(
+    CATALOGO.enums.find((e) => e.nombre === 'Ambiente').descripcion,
+    CONTRATO.components.schemas.Ambiente.description,
+  );
+  assert.equal(CATALOGO.esquemas.Estadisticas.descripcion, 'Estadisticas de las certificaciones.');
+  for (const e of CATALOGO.enums) {
+    assert.deepEqual(Object.keys(e).sort(), ['descripcion', 'nombre', 'valores'], e.nombre);
+    assert.equal(e.descripcion, CONTRATO.components.schemas[e.nombre].description ?? null, e.nombre);
+  }
+  for (const [nombre, esquema] of Object.entries(CATALOGO.esquemas)) {
+    assert.deepEqual(Object.keys(esquema).sort(), ['descripcion', 'propiedades'], nombre);
+    assert.equal(esquema.descripcion, CONTRATO.components.schemas[nombre].description ?? null, nombre);
+  }
+  const sinDescripcion = structuredClone(CONTRATO);
+  delete sinDescripcion.components.schemas.Estadisticas.description;
+  delete sinDescripcion.components.schemas.Ambiente.description;
+  const catalogoSin = catalogo(sinDescripcion);
+  assert.equal(catalogoSin.esquemas.Estadisticas.descripcion, null);
+  assert.equal(catalogoSin.enums.find((e) => e.nombre === 'Ambiente').descripcion, null);
 });
 
 test('los 7 enums enteros, con los nombres de x-enum-varnames', () => {
@@ -224,6 +271,35 @@ test('una operación sin x-sdk-name hace fallar el catálogo con un error que la
   const contrato = structuredClone(CONTRATO);
   delete contrato.paths['/v1/caf/{rut}/descargar/{tipoDocumento}/{cantidad}'].post['x-sdk-name'];
   assert.throws(() => catalogo(contrato), /caf_v1_descargar: x-sdk-name/);
+});
+
+test('un $ref a un esquema que no existe hace fallar el catálogo con un error que lo nombra', () => {
+  const contrato = structuredClone(CONTRATO);
+  delete contrato.components.schemas.RangosPorEstado;
+  assert.throws(() => catalogo(contrato), /#\/components\/schemas\/RangosPorEstado no existe/);
+});
+
+test('un modelo con properties y un esquema en additionalProperties hace fallar el catálogo', () => {
+  const contrato = structuredClone(CONTRATO);
+  contrato.components.schemas.ConExtras = {
+    type: 'object',
+    properties: { a: { type: 'string' } },
+    additionalProperties: { type: 'integer' },
+  };
+  assert.throws(() => catalogo(contrato), /esquema ConExtras: tiene properties y un esquema en additionalProperties/);
+});
+
+test('dos métodos que solo difieren en la convención de nombres chocan', () => {
+  const contrato = structuredClone(CONTRATO);
+  const ruta = '/v1/caf/{rut}/detalle-folios/{tipoDocumento}/{folioInicial}/{folioFinal}';
+  const otra = structuredClone(contrato.paths[ruta].post);
+  otra.operationId = 'caf_v1_detalle_folios_camel';
+  otra['x-sdk-name'] = 'detalleFolios';
+  contrato.paths[`${ruta}/camel`] = { post: otra };
+  assert.throws(
+    () => catalogo(contrato),
+    /caf_v1_detalle_folios_camel: el método caf › detalleFolios ya es de caf_v1_detalle_folios/,
+  );
 });
 
 test('un override que nombra una operación que no existe hace fallar el catálogo', () => {
