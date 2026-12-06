@@ -143,16 +143,20 @@ antes de clasificar, porque un 2xx no es una respuesta de error.
 El cuerpo de un 2xx tiene que ser JSON. La página HTML del SII o de un intermediario puede llegar con status 200, y un
 SDK que la devuelve como éxito le entrega a quien integra basura donde esperaba, por ejemplo, un CAF.
 
-- **Blanco**, en toda esta decisión, es el espacio, `\t`, `\n`, `\r`, `\v` (U+000B), `\f` (U+000C), NUL (U+0000), el
-  espacio duro (U+00A0) y el BOM (U+FEFF). Ningún otro carácter: U+2003, por ejemplo, no es blanco.
-- **Un 2xx cuyo cuerpo, sin contar el blanco del comienzo y del final, está vacío es «sin datos»**, no un error:
-  `undefined` en Node, `null` en PHP, o lo que use el lenguaje. También un cuerpo con solo un BOM.
-- **Un 2xx cuyo cuerpo, sin contar ese blanco, no está vacío y no es un solo valor JSON completo es un `ErrorDeApi`
-  de la clase base**, no de una subclase:
+- **Qué se ignora al leer el cuerpo:** un BOM (U+FEFF) al comienzo, uno solo, y el blanco de JSON: el espacio,
+  `\t`, `\n` y `\r`. Nada más: U+00A0, NUL y U+2003, por ejemplo, no son blanco en esta regla.
+- **Un 2xx cuyo cuerpo queda vacío sin esas dos cosas es «sin datos»**, no un error: `undefined` en Node, `null` en
+  PHP, o lo que use el lenguaje. También un cuerpo con solo un BOM.
+- **Si no, el cuerpo sin ese BOM tiene que ser exactamente un valor JSON completo**, con blanco de JSON opcional
+  alrededor, como ya lo permite la gramática de JSON. Si no lo es, es un `ErrorDeApi` de la clase base, no de una
+  subclase:
   - `status`: el 2xx recibido;
   - `codigo`, `subcodigo` y `reintentable`: `null`;
   - `mensaje`: el texto fijo «2xx no JSON» ([abajo](#los-textos-fijos));
   - el cuerpo completo, sin recortar, se conserva en el error, como en todo `ErrorDeApi`.
+
+  U+00A0 seguido de `{}` es entonces un 2xx que no es JSON. Es lo que hace cualquier parser de JSON, así que la
+  revisión de vacío y la lectura del JSON coinciden en todos los lenguajes.
 - **Un valor JSON escalar es éxito**, no error: `"texto"`, `true`, `42` y `null` son valores JSON completos. Hay
   operaciones que responden un texto, un booleano o un entero.
 - **Nunca se reintenta**, en ninguna operación, diga lo que diga la decisión 4: el status fue de éxito y la operación
@@ -176,9 +180,15 @@ La detección es la misma en todos los lenguajes, carácter por carácter:
   `<html lang="es">` y un `<html` cortado al final del texto sí. Un espacio que no es ASCII después del nombre no
   cierra la etiqueta.
 - **Las mayúsculas no importan, solo en ASCII**: `<HTML>`, `<!DOCTYPE` y `<?XML` cuentan.
-- **El blanco del comienzo** es el de [«Un 2xx que no es JSON»](#un-2xx-que-no-es-json): incluye NUL, U+00A0 y el
-  BOM, pero no U+2003 ni otro espacio de Unicode. Tras un U+2003 la condición 1 no se cumple y decide la 2: con
-  U+2003 delante, `<html>` es HTML y `<head><title>x</title></head>` no lo es.
+- **Blanco**, en la detección, es el espacio, `\t`, `\n`, `\r`, `\v` (U+000B), `\f` (U+000C), NUL (U+0000), el
+  espacio duro (U+00A0) y el BOM (U+FEFF), y ningún otro carácter. Es más amplio que el blanco de JSON de
+  [«Un 2xx que no es JSON»](#un-2xx-que-no-es-json), y sirve solo aquí. U+2003 no es blanco: tras un U+2003 la
+  condición 1 no se cumple y decide la 2. Con U+2003 delante, `<html>` es HTML y `<head><title>x</title></head>` no
+  lo es.
+- **Se revisa el mismo texto que quedaría en `mensaje` en esa rama**, como hoy en PHP: en el 409, el cuerpo recortado
+  (sin el blanco del comienzo ni del final); en el 401, el `Message` del framework si lo hay o, si no, el cuerpo
+  recortado; en `ErrorDeFramework`, el `Message`; con código, el mensaje tras `CODIGO:` y, si lo hay, `SUBCODIGO:`,
+  o el cuerpo entero si no empieza con el código; y en el resto, el cuerpo tal como llega.
 
 Qué queda en `mensaje` cuando el texto es HTML:
 
