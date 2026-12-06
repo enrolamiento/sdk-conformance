@@ -155,12 +155,15 @@ SDK que la devuelve como éxito le entrega a quien integra basura donde esperaba
   - `mensaje`: el texto fijo «2xx no JSON» ([abajo](#los-textos-fijos));
   - el cuerpo completo, sin recortar, se conserva en el error, como en todo `ErrorDeApi`.
 
-  U+00A0 seguido de `{}` es entonces un 2xx que no es JSON. Es lo que hace cualquier parser de JSON, así que la
-  revisión de vacío y la lectura del JSON coinciden en todos los lenguajes.
+  U+00A0 seguido de `{}` es entonces un 2xx que no es JSON: es lo que hace cualquier parser de JSON.
+- **El cuerpo se lee como UTF-8**, y un byte que no es UTF-8 válido se lee como U+FFFD, como ya lo hace el
+  clasificador de errores con el cuerpo de un error. Un documento de hasta 64 niveles de anidación se lee en todo SDK;
+  uno más profundo queda fuera del contrato.
 - **Un valor JSON escalar es éxito**, no error: `"texto"`, `true`, `42` y `null` son valores JSON completos. Hay
   operaciones que responden un texto, un booleano o un entero.
-- **Nunca se reintenta**, en ninguna operación, diga lo que diga la decisión 4: el status fue de éxito y la operación
-  pudo realizarse. `caf_v1_descargar` pudo timbrar folios. El SDK envía un solo pedido y lanza el error.
+- **Nunca se reintenta**, en ninguna operación, diga lo que diga la
+  [decisión 4](#4-reintentos-solo-según-el-contrato): el status fue de éxito y la operación pudo realizarse.
+  `caf_v1_descargar` pudo timbrar folios. El SDK envía un solo pedido y lanza el error.
 
 ### HTML
 
@@ -180,15 +183,17 @@ La detección es la misma en todos los lenguajes, carácter por carácter:
   `<html lang="es">` y un `<html` cortado al final del texto sí. Un espacio que no es ASCII después del nombre no
   cierra la etiqueta.
 - **Las mayúsculas no importan, solo en ASCII**: `<HTML>`, `<!DOCTYPE` y `<?XML` cuentan.
-- **Blanco**, en la detección, es el espacio, `\t`, `\n`, `\r`, `\v` (U+000B), `\f` (U+000C), NUL (U+0000), el
-  espacio duro (U+00A0) y el BOM (U+FEFF), y ningún otro carácter. Es más amplio que el blanco de JSON de
-  [«Un 2xx que no es JSON»](#un-2xx-que-no-es-json), y sirve solo aquí. U+2003 no es blanco: tras un U+2003 la
-  condición 1 no se cumple y decide la 2. Con U+2003 delante, `<html>` es HTML y `<head><title>x</title></head>` no
-  lo es.
+- **Blanco**, en la detección y en la clasificación, es el espacio, `\t`, `\n`, `\r`, `\v` (U+000B), `\f`
+  (U+000C), NUL (U+0000), el espacio duro (U+00A0) y el BOM (U+FEFF), y ningún otro carácter. Es más amplio que el
+  blanco de JSON de [«Un 2xx que no es JSON»](#un-2xx-que-no-es-json). Vale en la detección y en todo recorte que hace la
+  clasificación de errores: la cabecera `X-Codigo-Error`, la cabecera `X-Reintentable`, el cuerpo y la revisión de
+  un mensaje vacío. Se recorta con este conjunto, nunca con el `trim` del lenguaje: el `trim()` de JavaScript quita
+  U+2003, y este conjunto no. U+2003 no es blanco: tras un U+2003 la condición 1 no se cumple y decide la 2. Con
+  U+2003 delante, `<html>` es HTML y `<head><title>x</title></head>` no lo es.
 - **Se revisa el mismo texto que quedaría en `mensaje` en esa rama**, como hoy en PHP: en el 409, el cuerpo recortado
-  (sin el blanco del comienzo ni del final); en el 401, el `Message` del framework si lo hay o, si no, el cuerpo
-  recortado; en `ErrorDeFramework`, el `Message`; con código, el mensaje tras `CODIGO:` y, si lo hay, `SUBCODIGO:`,
-  o el cuerpo entero si no empieza con el código; y en el resto, el cuerpo tal como llega.
+  (sin el blanco de arriba, ni al comienzo ni al final); en el 401, el `Message` del framework si lo hay o, si no,
+  el cuerpo recortado; en `ErrorDeFramework`, el `Message`; con código, el mensaje tras `CODIGO:` y, si lo hay,
+  `SUBCODIGO:`, o el cuerpo entero si no empieza con el código; y en el resto, el cuerpo tal como llega.
 
 Qué queda en `mensaje` cuando el texto es HTML:
 
