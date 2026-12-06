@@ -281,11 +281,21 @@ Además, el cuerpo no puede perder nada en silencio. Son errores:
   los nombres de sus claves. Un modelo que solo trae `propertyNames` también es un error: saldría como un modelo
   vacío.
 
-Una entrada de [`scripts/catalog-overrides.mjs`](scripts/catalog-overrides.mjs) dispensa las reglas del cuerpo que ya
-estaban en `catalog-v1` (las del párrafo de arriba): acepta el cuerpo de su operación tal como venga. Las de esta
-lista, nuevas en `catalog-v1.1`, se revisan siempre, con override o sin él, porque ningún campo de una entrada
-reemplaza el cuerpo. También se revisa siempre la regla de `catalog-v1` que prohíbe una propiedad del cuerpo que se
-llama como `ambiente` sin distinguir mayúsculas (`Ambiente`): haría pasar una errata de `ambiente` por el cuerpo.
+Una entrada de [`scripts/catalog-overrides.mjs`](scripts/catalog-overrides.mjs) dispensa, en el cuerpo de su
+operación, solo estas reglas de `catalog-v1`:
+
+- que su `$ref` se pueda resolver, sin claves al lado que el catálogo ignoraría;
+- que venga bajo `application/json`;
+- que sea `"type": "object"`;
+- en un cuerpo en línea, las de un objeto en línea: nada junto a una combinación (`allOf`, `anyOf`, `oneOf`), ni
+  `const`, ni `enum`, ni `properties` junto a claves adicionales;
+- que ninguna de sus propiedades se llame como un parámetro de ruta o de query.
+
+Todo lo demás se revisa siempre, con override o sin él. Las reglas de «el cuerpo no puede perder nada en silencio»,
+nuevas en `catalog-v1.1`, porque ningún campo de una entrada reemplaza el cuerpo. Las de los modelos, porque un cuerpo
+que es un `$ref` a un modelo lo revisa `esquemas` como a cualquier modelo. Y la regla que prohíbe una propiedad del
+cuerpo que se llama como `ambiente` sin distinguir mayúsculas (`Ambiente`), que haría pasar una errata de `ambiente`
+por el cuerpo.
 
 Del `propertyNames` de un mapa el catálogo solo lee el `enum` (ver `claves`, abajo). Cumple la regla de las claves
 junto a un `$ref`, y un `const`, `anyOf`, `oneOf` o `allOf` en él es un error: el mapa aceptaría cualquier clave.

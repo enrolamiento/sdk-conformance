@@ -677,6 +677,222 @@
         "intentos": 1,
         "lanza": "ErrorDeApi"
       }
+    },
+    {
+      "nombre": "idempotente: 200 HTML no se reintenta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "text/html"
+            },
+            "cuerpo": "<html><body>Aviso</body></html>"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeApi"
+      }
+    },
+    {
+      "nombre": "idempotente: 200 HTML con X-Codigo-Error y X-Reintentable si no se reintenta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "text/html",
+              "X-Codigo-Error": "SII_ERROR_CXN",
+              "X-Reintentable": "si"
+            },
+            "cuerpo": "<html><body>Aviso</body></html>"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeApi"
+      }
+    },
+    {
+      "nombre": "200 con el JSON escalar 42 es éxito",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "42"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con el JSON escalar \"texto\" es éxito",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "\"texto\""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con el JSON escalar true es éxito",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "true"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con el JSON escalar null es éxito",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "null"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con solo blancos es «sin datos»",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "  \n"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con solo un BOM es «sin datos»",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "﻿"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con un BOM y blancos es «sin datos»",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "﻿  \n"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1
+      }
     }
   ]
 }

@@ -176,3 +176,58 @@ test('reintentos.json: un 200 HTML en caf.descargar envía un solo pedido y lanz
   assert.equal(caso.entrada.respuestas[0].status, 200);
   assert.deepEqual(caso.esperado, { intentos: 1, lanza: 'ErrorDeApi' });
 });
+
+test('reintentos.json: un 200 HTML en una operación idempotente tampoco se reintenta, aun con código y X-Reintentable', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  for (const nombre of [
+    'idempotente: 200 HTML no se reintenta',
+    'idempotente: 200 HTML con X-Codigo-Error y X-Reintentable si no se reintenta',
+  ]) {
+    const caso = casos.find((c) => c.nombre === nombre);
+    assert.ok(caso, `falta «${nombre}»`);
+    assert.equal(caso.entrada.operacion, 'certificaciones_v1_consultar', nombre);
+    assert.equal(caso.entrada.opcionesDelCliente, undefined, `${nombre}: con los reintentos por omisión`);
+    assert.equal(caso.entrada.respuestas[0].status, 200, nombre);
+    assert.equal(caso.entrada.respuestas.length, 2, `${nombre}: un 200 válido después`);
+    assert.deepEqual(caso.esperado, { intentos: 1, lanza: 'ErrorDeApi' }, nombre);
+  }
+});
+
+test('reintentos.json: un JSON escalar, solo blancos o solo un BOM en un 200 son éxito', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  const cuerpos = {
+    '200 con el JSON escalar 42 es éxito': '42',
+    '200 con el JSON escalar "texto" es éxito': '"texto"',
+    '200 con el JSON escalar true es éxito': 'true',
+    '200 con el JSON escalar null es éxito': 'null',
+    '200 con solo blancos es «sin datos»': '  \n',
+    '200 con solo un BOM es «sin datos»': '\uFEFF',
+    '200 con un BOM y blancos es «sin datos»': '\uFEFF  \n',
+  };
+  for (const [nombre, cuerpo] of Object.entries(cuerpos)) {
+    const caso = casos.find((c) => c.nombre === nombre);
+    assert.ok(caso, `falta «${nombre}»`);
+    assert.equal(caso.entrada.respuestas.length, 1, nombre);
+    assert.equal(caso.entrada.respuestas[0].status, 200, nombre);
+    assert.equal(caso.entrada.respuestas[0].cuerpo, cuerpo, nombre);
+    assert.deepEqual(caso.esperado, { intentos: 1 }, nombre);
+  }
+});
+
+test('errores.json: la regla del 2xx va antes de clasificar, y U+00A0 no es blanco de JSON', async () => {
+  for (const nombre of [
+    '200 HTML con X-Codigo-Error y X-Reintentable: la regla del 2xx va antes',
+    '200 con U+00A0 antes de {}: no es JSON',
+  ]) {
+    const { entrada, esperado } = await casoDeErrores(nombre);
+    assert.equal(entrada.respuesta.status, 200, nombre);
+    assert.equal(esperado.clase, 'ErrorDeApi', nombre);
+    assert.equal(esperado.codigo, null, nombre);
+    assert.equal(esperado.subcodigo, null, nombre);
+    assert.equal(esperado.reintentable, null, nombre);
+    assert.equal(esperado.mensaje, DOSXX_NO_JSON, nombre);
+  }
+  const { entrada } = await casoDeErrores('200 HTML con X-Codigo-Error y X-Reintentable: la regla del 2xx va antes');
+  assert.equal(entrada.respuesta.cabeceras['X-Codigo-Error'], 'SII_ERROR_CXN');
+  assert.equal(entrada.respuesta.cabeceras['X-Reintentable'], 'si');
+});

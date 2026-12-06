@@ -1090,6 +1090,70 @@
         "operacion": "certificaciones_v1_consultar",
         "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
       }
+    },
+    {
+      "nombre": "200 HTML con X-Codigo-Error y X-Reintentable: la regla del 2xx va antes",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "text/html",
+            "X-Codigo-Error": "SII_ERROR_CXN",
+            "X-Reintentable": "si"
+          },
+          "cuerpo": "<html><body>Aviso</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con U+00A0 antes de {}: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": " {}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
     }
   ]
 }
