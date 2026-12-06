@@ -113,7 +113,7 @@ otra forma.
 | `ErrorDeConfiguracion` | `EnrolamientoError` | El SDK no pudo armar el pedido y no llamó a la API: faltan credenciales o un parámetro, falta `ambiente` o no es 0 ni 1, una clave desconocida, una opción fuera de rango. También si falta el secreto de los webhooks. |
 | `ErrorDeConexion` | `EnrolamientoError` | No llegó respuesta: falló la red, venció `timeoutMs` (`tiempoAgotado` verdadero) o se canceló (`tiempoAgotado` falso). Trae `operacion`. |
 | `ErrorDeFirma` | `EnrolamientoError` | Un webhook no pasó la verificación. |
-| `ErrorDeApi` | `EnrolamientoError` | La API respondió con un status que no es 2xx. |
+| `ErrorDeApi` | `EnrolamientoError` | La API respondió con un status que no es 2xx. La clase base, sin subclase, es además un 2xx cuyo cuerpo no es JSON ([abajo](#un-2xx-que-no-es-json)). |
 | `ErrorDeNegocio` | `ErrorDeApi` | Un rechazo de negocio, con código o sin él; también lo que no calza en las otras familias. |
 | `ErrorDeAutenticacion` | `ErrorDeApi` | HTTP 401. |
 | `ErrorDeLimite` | `ErrorDeApi` | HTTP 409 sin `X-Codigo-Error`. Trae `reintentarEnMs` (60000). |
@@ -126,8 +126,8 @@ su lenguaje.
 
 - `codigo`: la cabecera `X-Codigo-Error` o, sin ella, lo que abre el cuerpo `CODIGO:…`. `null` si no hay.
 - `subcodigo`: el segundo segmento de `CODIGO:SUBCODIGO:mensaje`. `null` si no hay.
-- `mensaje`: el texto para una persona; nunca vacío (si la API no lo da, uno por omisión). Se decide por `codigo`,
-  nunca por el mensaje.
+- `mensaje`: el texto para una persona; nunca vacío (si la API no lo da, uno por omisión) y nunca HTML
+  ([abajo](#html)). Se decide por `codigo`, nunca por el mensaje.
 - `reintentable`: la cabecera `X-Reintentable` (`si`, `no` o `desconocido`, sin importar mayúsculas ni espacios);
   `null` si no vino o trae otro valor.
 - `operacion`: el `operationId`.
@@ -135,9 +135,90 @@ su lenguaje.
   guía sin ancla si no hay código.
 
 La clasificación sigue este orden: 409 sin código, 401, 504 sin código, código en cabecera, JSON con `Message`,
-`CODIGO:` al comienzo del cuerpo, y el resto como `ErrorDeNegocio` sin código.
+`CODIGO:` al comienzo del cuerpo, y el resto como `ErrorDeNegocio` sin código. La regla del 2xx que no es JSON va
+antes de clasificar, porque un 2xx no es una respuesta de error.
 
-Vectores: [`vectors/errores.json`](vectors/errores.json).
+### Un 2xx que no es JSON
+
+El cuerpo de un 2xx tiene que ser JSON. La página HTML del SII o de un intermediario puede llegar con status 200, y un
+SDK que la devuelve como éxito le entrega a quien integra basura donde esperaba, por ejemplo, un CAF.
+
+- **Blanco**, en toda esta decisión, es el espacio, `\t`, `\n`, `\r`, `\v` (U+000B), `\f` (U+000C), NUL (U+0000), el
+  espacio duro (U+00A0) y el BOM (U+FEFF). Ningún otro carácter: U+2003, por ejemplo, no es blanco.
+- **Un 2xx cuyo cuerpo, sin contar el blanco del comienzo y del final, está vacío es «sin datos»**, no un error:
+  `undefined` en Node, `null` en PHP, o lo que use el lenguaje. También un cuerpo con solo un BOM.
+- **Un 2xx cuyo cuerpo, sin contar ese blanco, no está vacío y no es un solo valor JSON completo es un `ErrorDeApi`
+  de la clase base**, no de una subclase:
+  - `status`: el 2xx recibido;
+  - `codigo`, `subcodigo` y `reintentable`: `null`;
+  - `mensaje`: el texto fijo «2xx no JSON» ([abajo](#los-textos-fijos));
+  - el cuerpo completo, sin recortar, se conserva en el error, como en todo `ErrorDeApi`.
+- **Un valor JSON escalar es éxito**, no error: `"texto"`, `true`, `42` y `null` son valores JSON completos. Hay
+  operaciones que responden un texto, un booleano o un entero.
+- **Nunca se reintenta**, en ninguna operación, diga lo que diga la decisión 4: el status fue de éxito y la operación
+  pudo realizarse. `caf_v1_descargar` pudo timbrar folios. El SDK envía un solo pedido y lanza el error.
+
+### HTML
+
+`mensaje` es para una persona y nunca trae HTML: la página de un firewall o de un proxy no se lee, y puede nombrar
+hosts internos. Si el texto que iba a quedar en `mensaje` es HTML o XML, en su lugar va un texto fijo, y el HTML sigue
+entero en el cuerpo del error.
+
+Un texto es HTML o XML si cumple una de dos condiciones:
+
+1. **Al comienzo:** tras blanco opcional, empieza con `<!doctype`, `<?xml` o una etiqueta `html`, `head` o `body`.
+2. **En cualquier parte:** tiene una etiqueta `html` o `body`.
+
+La detección es la misma en todos los lenguajes, carácter por carácter:
+
+- **Una etiqueta** es `<` seguido de su nombre y, justo después, uno de estos: un espacio ASCII (espacio, `\t`, `\n`,
+  `\v`, `\f` o `\r`), `>`, `/` o el fin del texto. `<header>` y `<bodyguard>` no cuentan; `<body/>`,
+  `<html lang="es">` y un `<html` cortado al final del texto sí. Un espacio que no es ASCII después del nombre no
+  cierra la etiqueta.
+- **Las mayúsculas no importan, solo en ASCII**: `<HTML>`, `<!DOCTYPE` y `<?XML` cuentan.
+- **El blanco del comienzo** es el de [«Un 2xx que no es JSON»](#un-2xx-que-no-es-json): incluye NUL, U+00A0 y el
+  BOM, pero no U+2003 ni otro espacio de Unicode. Tras un U+2003 la condición 1 no se cumple y decide la 2: con
+  U+2003 delante, `<html>` es HTML y `<head><title>x</title></head>` no lo es.
+
+Qué queda en `mensaje` cuando el texto es HTML:
+
+| Caso | `mensaje` |
+|---|---|
+| 409 sin código | `Se excedió el número de pedidos permitido.`, el texto por omisión de siempre. |
+| 401 | `La API rechazó las credenciales.`, si el `Message` o el texto es HTML. |
+| 504 sin código | Su texto fijo de siempre, sin cambios. |
+| Con código, en la cabecera o como `CODIGO:` en el cuerpo | El texto fijo «HTML con mensaje». |
+| JSON con `Message` (`ErrorDeFramework`) | El texto fijo «HTML con mensaje». |
+| El resto (`ErrorDeNegocio` sin código) | El texto fijo «HTML de intermediario». |
+
+Un mensaje vacío, o con solo blanco, sigue dando el texto por omisión de su familia.
+
+### Los textos fijos
+
+Son **exactos**, sin comillas y con su puntuación, e iguales en todos los lenguajes: los vectores comparan el texto
+completo. Ninguno nombra un campo del error, porque el nombre cambia con el lenguaje (`cuerpo` en Node y PHP, `Cuerpo`
+en .NET).
+
+- **«HTML con mensaje»**, para un HTML que escribió la API (con código, o en el `Message` del framework):
+
+  ```text
+  El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.
+  ```
+
+- **«HTML de intermediario»**, para un HTML sin código, que no escribió la API:
+
+  ```text
+  La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.
+  ```
+
+- **«2xx no JSON»**, para un 2xx cuyo cuerpo no es JSON:
+
+  ```text
+  La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.
+  ```
+
+Vectores: [`vectors/errores.json`](vectors/errores.json). Los casos de las dos reglas de arriba, el 2xx que no es JSON
+y el HTML, están en la etiqueta `vectors-v2`; `vectors-v1` no los tiene.
 
 ## 6. Mensajes
 
