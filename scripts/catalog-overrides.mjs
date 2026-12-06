@@ -11,7 +11,9 @@
 // - motivo: por qué existe la entrada.
 //
 // Una entrada también acepta el cuerpo de su operación tal como venga: el catálogo no exige que sea un objeto ni que
-// sus propiedades no choquen con los parámetros de ruta o de query.
+// sus propiedades no choquen con los parámetros de ruta o de query. No dispensa las reglas que impiden perder algo en
+// silencio (un cuerpo anulable, un mapa, propertyNames junto a properties), porque ningún campo de una entrada
+// reemplaza el cuerpo.
 
 /**
  * @typedef {object} Override

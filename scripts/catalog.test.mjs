@@ -936,3 +936,69 @@ test('cada enum trae su tipo base, y un enum que mezcla enteros y textos hace fa
     /esquema Mezcla: el enum mezcla enteros y textos/,
   );
 });
+
+test('propertyNames junto a properties hace fallar el catálogo: en un modelo, en línea, en el cuerpo y en la respuesta', () => {
+  const objeto = { type: 'object', properties: { a: { type: 'string' } }, propertyNames: { enum: ['a'] } };
+  assert.throws(
+    () => catalogar(minimo({}, { Modelo: objeto })),
+    /esquema Modelo: tiene properties y propertyNames, y el catálogo no limita los nombres/,
+  );
+  assert.throws(
+    () => catalogar(minimo({}, { Contenedor: { type: 'object', properties: { o: objeto } } })),
+    /esquema Contenedor\.o: tiene properties y propertyNames/,
+  );
+  assert.throws(() => catalogar(conCuerpoMinimo(objeto)), /prueba_v1_leer cuerpo: tiene properties y propertyNames/);
+  assert.throws(
+    () => catalogar(conRespuestas({ 200: { description: 'OK', content: { 'application/json': { schema: objeto } } } })),
+    /prueba_v1_leer respuesta 200: tiene properties y propertyNames/,
+  );
+});
+
+test('un rango 2XX o un default con cuerpo hace fallar el catálogo; sin cuerpo no cambian la respuesta', () => {
+  const json = { 'application/json': { schema: { type: 'string' } } };
+  for (const codigo of ['2XX', '2xx', 'default']) {
+    assert.throws(
+      () =>
+        catalogar(conRespuestas({ 200: { description: 'OK', content: json }, [codigo]: { description: 'Otra', content: json } })),
+      new RegExp(`prueba_v1_leer respuesta ${codigo}: (el rango ${codigo}|default) declara un cuerpo`),
+      codigo,
+    );
+    const otra = { description: 'Otra' };
+    const sinCuerpo = catalogar(conRespuestas({ 200: { description: 'OK', content: json }, [codigo]: otra }));
+    assert.deepEqual(sinCuerpo.operaciones[0].respuesta, { t: 'texto' }, codigo);
+    const solo = catalogar(conRespuestas({ [codigo]: { description: 'Otra' } }));
+    assert.equal(solo.operaciones[0].respuesta, null, codigo);
+  }
+});
+
+test('un parámetro sin schema ni content hace fallar el catálogo', () => {
+  assert.throws(
+    () => catalogar(conParametro({ name: 'filtro', in: 'query' })),
+    /prueba_v1_leer: el parámetro de query `filtro` no tiene schema/,
+  );
+});
+
+test('un override no dispensa las reglas que impiden perder el cuerpo en silencio, y sí las de catalog-v1', () => {
+  const override = { prueba_v1_leer: { queryFija: { formato: 'json' }, quitarDeQuery: ['formato'], motivo: 'prueba' } };
+  /** @param {unknown} esquema */
+  const conOverride = (esquema) => {
+    const contrato = conCuerpoMinimo(esquema);
+    contrato.paths['/v1/prueba/{id}'].post.parameters.push({ name: 'formato', in: 'query', schema: { type: 'string' } });
+    return catalogo(contrato, override);
+  };
+  const propiedades = { a: { type: 'string' } };
+  for (const [esquema, mensaje] of [
+    [{ type: 'object', additionalProperties: { type: 'string' } }, 'es un mapa'],
+    [{ type: 'object', propertyNames: { enum: ['a'] } }, 'es un mapa'],
+    [{ type: 'object', nullable: true, properties: propiedades }, 'trae nullable: true'],
+    [{ type: 'string', nullable: true }, 'trae nullable: true'],
+    [{ type: 'object', properties: propiedades, propertyNames: { enum: ['a'] } }, 'tiene properties y propertyNames'],
+  ]) {
+    assert.throws(() => conOverride(esquema), new RegExp(`prueba_v1_leer cuerpo: ${mensaje}`), JSON.stringify(esquema));
+  }
+  // Las de catalog-v1 siguen dispensadas: un cuerpo que no es un objeto, o con una propiedad que se llama como un
+  // parámetro de query (aquí, el que el override quita).
+  assert.deepEqual(conOverride({ type: 'string' }).operaciones[0].enCuerpo, []);
+  const choca = conOverride({ type: 'object', properties: { formato: { type: 'string' } } });
+  assert.deepEqual(choca.operaciones[0].enCuerpo, ['formato']);
+});

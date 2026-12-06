@@ -320,9 +320,10 @@ function leerOperacion(contrato, id, metodo, ruta, item, op, override, errores) 
   let delCuerpo = [];
   if (op.requestBody !== undefined) {
     cuerpo = 'plano';
-    // Una entrada en los overrides acepta el cuerpo tal como venga: sus problemas no se anotan.
-    const erroresDelCuerpo = override === undefined ? errores : [];
-    delCuerpo = revisarCuerpo(contrato, id, op.requestBody, [...deRuta, ...deQuery], erroresDelCuerpo);
+    // Una entrada en los overrides dispensa las reglas de catalog-v1 sobre el cuerpo (ver catalog-overrides.mjs), no
+    // las que impiden perder algo en silencio: ningún campo de un override reemplaza el cuerpo.
+    const dispensables = override === undefined ? errores : [];
+    delCuerpo = revisarCuerpo(contrato, id, op.requestBody, [...deRuta, ...deQuery], errores, dispensables);
     // Esto falla aun con override: una propiedad `Ambiente` haría pasar una errata de `ambiente` por el cuerpo.
     for (const nombre of delCuerpo) {
       if (nombre.toLowerCase() === 'ambiente') {
@@ -441,6 +442,10 @@ function leerParametros(contrato, id, parametros, quitados, enCabecera, requestB
       );
       continue;
     }
+    if (p.schema === undefined) {
+      errores.push(`${elParametro} no tiene schema, y el catálogo no sabe de qué tipo es: descríbalo con schema`);
+      continue;
+    }
     const tipo = leerTipo(contrato, p.schema, `${id} ${nombre}`, errores);
     const compuesto =
       tipo.t === 'lista' ? 'una lista' : tipo.t === 'mapa' || tipo.t === 'objeto' || tipo.t === 'ref' ? 'un objeto' : undefined;
@@ -488,7 +493,8 @@ function esJson(tipo) {
 /**
  * El tipo del cuerpo JSON de la respuesta 2xx que lo declara, o `null` si ninguna declara cuerpo. Son errores, porque
  * el catálogo los perdería: una 2xx que declara un cuerpo que no es JSON (un SDK trata todo 2xx que no es JSON como un
- * error, GUIDELINES §5), una 2xx con más de un media type JSON y más de una 2xx con cuerpo.
+ * error, GUIDELINES §5), una 2xx con más de un media type JSON, más de una 2xx con cuerpo, y un rango `2XX` o un
+ * `default` con cuerpo.
  * @param {any} contrato
  * @param {string} id
  * @param {any} respuestas
@@ -499,8 +505,22 @@ function leerRespuesta(contrato, id, respuestas, errores) {
   /** @type {{ codigo: string, contexto: string, contenido: any }[]} */
   const conCuerpo = [];
   for (const codigo of Object.keys(respuestas ?? {}).sort()) {
-    if (!/^2\d\d$/.test(codigo)) continue;
     const contexto = `${id} respuesta ${codigo}`;
+    // Un rango (`2XX`) o `default` con cuerpo: el catálogo no sabe si ese cuerpo es el de un éxito ni de qué código.
+    // Sin cuerpo no cambian `respuesta`: un SDK da «sin datos» para un 2xx sin cuerpo, como si no estuvieran.
+    const rango = /^2XX$/i.test(codigo);
+    if (rango || codigo === 'default') {
+      const declarada = resolver(contrato, respuestas[codigo], contexto, errores);
+      if (Object.keys(declarada?.content ?? {}).length > 0) {
+        const cual = rango ? `el rango ${codigo}` : 'default';
+        errores.push(
+          `${contexto}: ${cual} declara un cuerpo, y el catálogo solo lee el cuerpo de un código 2xx exacto: ` +
+            'declárelo bajo su código (200, 201, …) o quite el content',
+        );
+      }
+      continue;
+    }
+    if (!/^2\d\d$/.test(codigo)) continue;
     const respuesta = resolver(contrato, respuestas[codigo], contexto, errores);
     const tipos = Object.keys(respuesta?.content ?? {});
     if (tipos.length === 0) continue;
@@ -568,6 +588,18 @@ function conAdicionales(esquema) {
         ? 'un esquema en additionalProperties'
         : undefined;
   return cuales && `tiene properties y ${cuales}, y el catálogo no sabe dar las dos`;
+}
+
+/**
+ * Si un objeto trae `properties` y además `propertyNames`: el tipo `objeto` del catálogo no limita los nombres de sus
+ * claves, así que lo rechaza en vez de perder `propertyNames`. Devuelve el error, sin el contexto, o `undefined`.
+ * @param {any} esquema
+ * @returns {string | undefined}
+ */
+function conNombresDeClaves(esquema) {
+  if (esquema?.properties === undefined || esquema.propertyNames === undefined) return undefined;
+  return 'tiene properties y propertyNames, y el catálogo no limita los nombres de las claves de un objeto: quite ' +
+    'propertyNames, o quite properties para que sea un mapa';
 }
 
 /**
@@ -731,6 +763,11 @@ function leerTipo(contrato, esquema, contexto, errores, profundidad = 0) {
         errores.push(`${contexto}: ${problema}`);
         return cualquiera;
       }
+      const sinNombres = conNombresDeClaves(esquema);
+      if (sinNombres) {
+        errores.push(`${contexto}: ${sinNombres}`);
+        return cualquiera;
+      }
       if (esquema.properties !== undefined) {
         const propiedades = leerPropiedades(contrato, esquema, contexto, errores, profundidad + 1);
         return conNulo({ t: 'objeto', propiedades }, anulable);
@@ -849,32 +886,35 @@ function armarArbol(operaciones, errores) {
 }
 
 /**
- * El cuerpo tiene que ser un objeto JSON con propiedades con nombre, que no admite null, y ninguna de sus propiedades
- * puede llamarse como un parámetro de ruta o de query: el SDK recibe todo en un solo objeto y manda al cuerpo lo que
- * no es de ruta ni de query. Un mapa (additionalProperties o propertyNames sin properties) daría un cuerpo sin
- * propiedades, y un `nullable: true` se perdería.
+ * El cuerpo tiene que ser un objeto JSON y ninguna de sus propiedades puede llamarse como un parámetro de ruta o
+ * de query: el SDK recibe todo en un solo objeto y manda al cuerpo lo que no es de ruta ni de query. Estas reglas,
+ * las de catalog-v1, van a `dispensables`, que una entrada en los overrides descarta.
+ *
+ * Las que impiden perder algo en silencio van siempre a `errores`: el cuerpo no admite null (`nullable: true` se
+ * perdería), no es un mapa (additionalProperties o propertyNames sin properties darían un cuerpo sin propiedades) y,
+ * en línea, no trae propertyNames junto a properties (como en `leerTipo`).
  * @param {any} contrato
  * @param {string} id
  * @param {any} requestBody
  * @param {string[]} parametros
  * @param {string[]} errores
+ * @param {string[]} dispensables `errores`, o una lista que se descarta si la operación tiene override
  * @returns {string[]} los nombres de las propiedades del cuerpo, si es un objeto
  */
-function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
-  const cuerpo = resolver(contrato, requestBody, id, errores);
+function revisarCuerpo(contrato, id, requestBody, parametros, errores, dispensables) {
+  const cuerpo = resolver(contrato, requestBody, id, dispensables);
   const crudo = cuerpo?.content?.['application/json']?.schema;
   if (crudo === undefined) {
-    if (cuerpo) errores.push(`${id}: el cuerpo no es application/json`);
+    if (cuerpo) dispensables.push(`${id}: el cuerpo no es application/json`);
     return [];
   }
-  const esquema = resolverEsquema(contrato, crudo, `${id} cuerpo`, errores);
+  const esquema = resolverEsquema(contrato, crudo, `${id} cuerpo`, dispensables);
   if (!esquema) return [];
-  if (esquema.type !== 'object') {
-    errores.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
-    return [];
-  }
   if (esquema.nullable === true) {
     errores.push(`${id} cuerpo: trae nullable: true, y el SDK siempre manda un objeto: quite nullable del esquema del cuerpo`);
+  }
+  if (esquema.type !== 'object') {
+    dispensables.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
     return [];
   }
   const adicionales = esquema.additionalProperties;
@@ -889,16 +929,21 @@ function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
   }
   // Un cuerpo en línea cumple las reglas de un objeto en línea; el de un `$ref` a un modelo lo revisa `leerEsquemas`.
   if (typeof crudo.$ref !== 'string') {
-    if (!composicionSoportada(esquema, `${id} cuerpo`, errores)) return [];
+    const problema = conNombresDeClaves(esquema);
+    if (problema) {
+      errores.push(`${id} cuerpo: ${problema}`);
+      return [];
+    }
+    if (!composicionSoportada(esquema, `${id} cuerpo`, dispensables)) return [];
     if (esquema.enum !== undefined) {
-      errores.push(`${id} cuerpo: enum en línea con type "object": el catálogo solo traduce enums en línea de texto`);
+      dispensables.push(`${id} cuerpo: enum en línea con type "object": el catálogo solo traduce enums en línea de texto`);
       return [];
     }
   }
   const propiedades = Object.keys(esquema.properties ?? {}).sort();
   for (const nombre of propiedades) {
     if (parametros.includes(nombre)) {
-      errores.push(`${id}: la propiedad del cuerpo \`${nombre}\` se llama como un parámetro de ruta o de query`);
+      dispensables.push(`${id}: la propiedad del cuerpo \`${nombre}\` se llama como un parámetro de ruta o de query`);
     }
   }
   return propiedades;
