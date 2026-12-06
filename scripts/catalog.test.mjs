@@ -209,7 +209,7 @@ test('cada enum y cada esquema trae la descripción del contrato, o null', () =>
   );
   assert.equal(CATALOGO.esquemas.Estadisticas.descripcion, 'Estadisticas de las certificaciones.');
   for (const e of CATALOGO.enums) {
-    assert.deepEqual(Object.keys(e).sort(), ['descripcion', 'nombre', 'valores'], e.nombre);
+    assert.deepEqual(Object.keys(e).sort(), ['descripcion', 'nombre', 'tipo', 'valores'], e.nombre);
     assert.equal(e.descripcion, CONTRATO.components.schemas[e.nombre].description ?? null, e.nombre);
   }
   for (const [nombre, esquema] of Object.entries(CATALOGO.esquemas)) {
@@ -224,9 +224,10 @@ test('cada enum y cada esquema trae la descripción del contrato, o null', () =>
   assert.equal(catalogoSin.enums.find((e) => e.nombre === 'Ambiente').descripcion, null);
 });
 
-test('los 7 enums enteros, con los nombres de x-enum-varnames', () => {
+test('los 7 enums enteros, con los nombres de x-enum-varnames y tipo "entero"', () => {
   assert.deepEqual(CATALOGO.enums.map((e) => e.nombre), ENUMS);
   for (const e of CATALOGO.enums) {
+    assert.equal(e.tipo, 'entero', e.nombre);
     const esquema = CONTRATO.components.schemas[e.nombre];
     assert.deepEqual(e.valores.map((v) => v.nombre), esquema['x-enum-varnames'], e.nombre);
     assert.deepEqual(e.valores.map((v) => v.valor), esquema.enum, e.nombre);
@@ -686,4 +687,252 @@ test('la salida es la misma byte a byte en dos corridas y no depende del orden d
   desordenado.paths = alReves(desordenado.paths);
   desordenado.components.schemas = alReves(desordenado.components.schemas);
   assert.equal(serializar(catalogo(desordenado)), primera);
+});
+
+// Lo que el catálogo perdería en silencio es un error. Cada prueba arma un contrato mínimo, con una sola operación
+// (`prueba_v1_leer`), y lo cataloga sin overrides.
+
+const OP = 'prueba_v1_leer';
+
+/**
+ * Un contrato mínimo con la operación `prueba_v1_leer` (POST /v1/prueba/{id}), que se cataloga sin errores. `op` pisa
+ * claves de la operación y `esquemas` va en `components.schemas`.
+ * @param {Record<string, unknown>} [op]
+ * @param {Record<string, unknown>} [esquemas]
+ */
+const minimo = (op = {}, esquemas = {}) => ({
+  openapi: '3.1.0',
+  info: { title: 'Prueba', version: '0.0.1' },
+  paths: {
+    '/v1/prueba/{id}': {
+      post: {
+        operationId: OP,
+        summary: 'Lee una prueba.',
+        'x-sdk-group': 'prueba',
+        'x-sdk-name': 'leer',
+        'x-reintentable': { automatico: [], manual: [], nunca: [] },
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'OK', content: { 'application/json': { schema: { type: 'string' } } } } },
+        ...op,
+      },
+    },
+  },
+  components: { schemas: esquemas },
+});
+
+/** El catálogo del contrato mínimo, sin overrides. @param {any} contrato */
+const catalogar = (contrato) => catalogo(contrato, {});
+
+/** El contrato mínimo con un parámetro más. @param {Record<string, unknown>} parametro */
+const conParametro = (parametro) =>
+  minimo({ parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }, parametro] });
+
+/** El contrato mínimo con estas respuestas. @param {Record<string, unknown>} respuestas */
+const conRespuestas = (respuestas) => minimo({ responses: respuestas });
+
+/** El contrato mínimo con este esquema de cuerpo. @param {unknown} esquema @param {Record<string, unknown>} [esquemas] */
+const conCuerpoMinimo = (esquema, esquemas = {}) =>
+  minimo({ requestBody: { content: { 'application/json': { schema: esquema } } } }, esquemas);
+
+test('el contrato mínimo de las pruebas se cataloga sin errores', () => {
+  const op = catalogar(minimo()).operaciones[0];
+  assert.equal(op.id, OP);
+  assert.deepEqual(op.respuesta, { t: 'texto' });
+  assert.deepEqual(op.parametros.id.tipo, { t: 'texto' });
+});
+
+test('un parámetro in: cookie hace fallar el catálogo', () => {
+  assert.throws(
+    () => catalogar(conParametro({ name: 'sesion', in: 'cookie', schema: { type: 'string' } })),
+    /prueba_v1_leer: el parámetro `sesion` va en una cookie/,
+  );
+});
+
+test('un parámetro con content en vez de schema hace fallar el catálogo', () => {
+  assert.throws(
+    () =>
+      catalogar(
+        conParametro({ name: 'filtro', in: 'query', content: { 'application/json': { schema: { type: 'object' } } } }),
+      ),
+    /prueba_v1_leer: el parámetro de query `filtro` se describe con content y no con schema/,
+  );
+});
+
+test('un parámetro de query que es una lista hace fallar el catálogo', () => {
+  assert.throws(
+    () => catalogar(conParametro({ name: 'ruts', in: 'query', schema: { type: 'array', items: { type: 'string' } } })),
+    /prueba_v1_leer: el parámetro de query `ruts` es una lista/,
+  );
+});
+
+test('un parámetro de ruta que es un objeto hace fallar el catálogo', () => {
+  const contrato = minimo({
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'object', properties: { a: { type: 'string' } } } }],
+  });
+  assert.throws(() => catalogar(contrato), /prueba_v1_leer: el parámetro de ruta `id` es un objeto/);
+  // También por un $ref a un modelo, y un mapa.
+  const porRef = minimo(
+    { parameters: [{ name: 'id', in: 'path', required: true, schema: { $ref: '#/components/schemas/Modelo' } }] },
+    { Modelo: { type: 'object', properties: { a: { type: 'string' } } } },
+  );
+  assert.throws(() => catalogar(porRef), /prueba_v1_leer: el parámetro de ruta `id` es un objeto/);
+  const esquema = { type: 'object', additionalProperties: { type: 'string' } };
+  const mapa = minimo({ parameters: [{ name: 'id', in: 'path', required: true, schema: esquema }] });
+  assert.throws(() => catalogar(mapa), /prueba_v1_leer: el parámetro de ruta `id` es un objeto/);
+});
+
+test('una cabecera que es una lista hace fallar el catálogo', () => {
+  assert.throws(
+    () =>
+      catalogar(conParametro({ name: 'X-Etiquetas', in: 'header', schema: { type: 'array', items: { type: 'string' } } })),
+    /prueba_v1_leer: el parámetro de cabecera `X-Etiquetas` es una lista/,
+  );
+});
+
+test('una respuesta 2xx con un cuerpo que no es JSON hace fallar el catálogo', () => {
+  assert.throws(
+    () => catalogar(conRespuestas({ 200: { description: 'OK', content: { 'text/html': { schema: { type: 'string' } } } } })),
+    /prueba_v1_leer respuesta 200: declara un cuerpo que no es JSON \(text\/html\)/,
+  );
+  // También si lo declara junto a uno JSON: el SDK nunca devolvería ese otro cuerpo.
+  assert.throws(
+    () =>
+      catalogar(
+        conRespuestas({
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'string' } }, 'text/plain': {} } },
+        }),
+      ),
+    /prueba_v1_leer respuesta 200: declara un cuerpo que no es JSON \(text\/plain\)/,
+  );
+});
+
+test('dos respuestas 2xx con cuerpo hacen fallar el catálogo', () => {
+  const json = { 'application/json': { schema: { type: 'string' } } };
+  assert.throws(
+    () => catalogar(conRespuestas({ 200: { description: 'OK', content: json }, 201: { description: 'Creada', content: json } })),
+    /prueba_v1_leer: más de una respuesta 2xx con cuerpo \(200, 201\)/,
+  );
+  // Una 2xx sin cuerpo al lado de otra con cuerpo no es un problema.
+  const op = catalogar(conRespuestas({ 200: { description: 'OK', content: json }, 204: { description: 'Nada' } }))
+    .operaciones[0];
+  assert.deepEqual(op.respuesta, { t: 'texto' });
+});
+
+test('una respuesta 2xx con dos media types JSON hace fallar el catálogo', () => {
+  assert.throws(
+    () =>
+      catalogar(
+        conRespuestas({
+          200: {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { type: 'string' } },
+              'application/problem+json': { schema: { type: 'integer' } },
+            },
+          },
+        }),
+      ),
+    /prueba_v1_leer respuesta 200: más de un media type JSON \(application\/json, application\/problem\+json\)/,
+  );
+});
+
+test('una respuesta 2xx con application/json y parámetros, o con un +json, es JSON', () => {
+  const esquema = { type: 'array', items: { type: 'integer' } };
+  /** @param {string} tipo */
+  const respuesta = (tipo) =>
+    catalogar(conRespuestas({ 200: { description: 'OK', content: { [tipo]: { schema: esquema } } } })).operaciones[0]
+      .respuesta;
+  const plano = respuesta('application/json');
+  assert.deepEqual(plano, { t: 'lista', de: { t: 'entero' } });
+  assert.deepEqual(respuesta('application/json; charset=utf-8'), plano);
+  assert.deepEqual(respuesta('Application/JSON;charset=UTF-8'), plano);
+  assert.deepEqual(respuesta('application/problem+json'), plano);
+});
+
+test('un cuerpo que es un mapa (additionalProperties sin properties) hace fallar el catálogo', () => {
+  for (const adicionales of [{ type: 'string' }, true]) {
+    assert.throws(
+      () => catalogar(conCuerpoMinimo({ type: 'object', additionalProperties: adicionales })),
+      /prueba_v1_leer cuerpo: es un mapa \(additionalProperties sin properties\)/,
+      JSON.stringify(adicionales),
+    );
+  }
+  // También por un $ref a un esquema que es un mapa, y uno en línea que solo limita sus claves.
+  const mapa = { Mapa: { type: 'object', additionalProperties: { type: 'integer' } } };
+  assert.throws(
+    () => catalogar(conCuerpoMinimo({ $ref: '#/components/schemas/Mapa' }, mapa)),
+    /prueba_v1_leer cuerpo: es un mapa \(additionalProperties sin properties\)/,
+  );
+  assert.throws(
+    () => catalogar(conCuerpoMinimo({ type: 'object', propertyNames: { type: 'string', enum: ['a'] } })),
+    /prueba_v1_leer cuerpo: es un mapa \(propertyNames sin properties\)/,
+  );
+});
+
+test('un cuerpo con nullable: true hace fallar el catálogo', () => {
+  const propiedades = { a: { type: 'string' } };
+  assert.throws(
+    () => catalogar(conCuerpoMinimo({ type: 'object', nullable: true, properties: propiedades })),
+    /prueba_v1_leer cuerpo: trae nullable: true/,
+  );
+  // También el de un $ref a un modelo anulable.
+  assert.throws(
+    () =>
+      catalogar(
+        conCuerpoMinimo(
+          { $ref: '#/components/schemas/Modelo' },
+          { Modelo: { type: 'object', nullable: true, properties: propiedades } },
+        ),
+      ),
+    /prueba_v1_leer cuerpo: trae nullable: true/,
+  );
+  const op = catalogar(conCuerpoMinimo({ type: 'object', properties: propiedades })).operaciones[0];
+  assert.deepEqual(op.enCuerpo, ['a']);
+});
+
+test('un modelo que solo tiene propertyNames con enum hace fallar el catálogo', () => {
+  assert.throws(
+    () =>
+      catalogar(minimo({}, { Claves: { type: 'object', propertyNames: { type: 'string', enum: ['a', 'b'] } } })),
+    /esquema Claves: tiene propertyNames sin properties/,
+  );
+  // Con additionalProperties no es un modelo: es un mapa con sus claves, como antes.
+  const mapa = minimo(
+    {
+      responses: {
+        200: { description: 'OK', content: { 'application/json': { schema: { $ref: '#/components/schemas/Claves' } } } },
+      },
+    },
+    {
+      Claves: {
+        type: 'object',
+        additionalProperties: { type: 'integer' },
+        propertyNames: { type: 'string', enum: ['a'] },
+      },
+    },
+  );
+  assert.deepEqual(catalogar(mapa).operaciones[0].respuesta, { t: 'mapa', de: { t: 'entero' }, claves: ['a'] });
+});
+
+test('cada enum trae su tipo base, y un enum que mezcla enteros y textos hace fallar el catálogo', () => {
+  const enums = catalogar(
+    minimo(
+      {},
+      {
+        Enteros: { type: 'integer', enum: [1, 2], 'x-enum-varnames': ['Uno', 'Dos'] },
+        Textos: { type: 'string', enum: ['a', 'b'], 'x-enum-varnames': ['A', 'B'] },
+      },
+    ),
+  ).enums;
+  assert.deepEqual(
+    enums.map((e) => [e.nombre, e.tipo]),
+    [
+      ['Enteros', 'entero'],
+      ['Textos', 'texto'],
+    ],
+  );
+  assert.throws(
+    () => catalogar(minimo({}, { Mezcla: { enum: [1, 'a'], 'x-enum-varnames': ['Uno', 'A'] } })),
+    /esquema Mezcla: el enum mezcla enteros y textos/,
+  );
 });

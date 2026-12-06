@@ -71,6 +71,7 @@ const JUNTO_A_REF = new Set(['description', 'default', 'example', 'examples']);
  * @typedef {object} Enum
  * @property {string} nombre
  * @property {string | null} descripcion la del esquema del enum, o `null`
+ * @property {'entero' | 'texto'} tipo el tipo base de sus valores: todos enteros o todos textos
  * @property {{ nombre: string, valor: number | string, descripcion: string | null }[]} valores
  */
 
@@ -384,12 +385,19 @@ function leerMetodo(id, op, errores) {
   return { grupo, nombre: String(nombre), resumen };
 }
 
+/** El lugar de un parámetro (`in`), como lo nombran los errores. */
+const LUGARES = /** @type {Readonly<Record<string, string>>} */ ({ path: 'ruta', query: 'query', header: 'cabecera' });
+
 /**
  * Los parámetros que recibe el método, por su nombre en el SDK: los de ruta, los de query (menos los que el override
  * quita), los de cabecera (por su nombre en `enCabecera`) y las propiedades del cuerpo. `requerido` es el del
  * contrato: todo parámetro de ruta; uno de query o de cabecera con `required: true`; una propiedad del cuerpo si el
  * cuerpo tiene `required: true` y su esquema la lista en `required`. `ambiente` no tiene trato especial aquí: lo
  * dicen `ambiente` y `ambienteObligatorio` de la operación.
+ *
+ * Son errores, porque el catálogo los perdería: un parámetro que no va en la ruta, la query ni una cabecera (una
+ * cookie); uno descrito con `content` en vez de `schema`; y uno de ruta, de query o de cabecera que es una lista o un
+ * objeto, porque el catálogo no da cómo serializarlo (`style`, `explode`).
  * @param {any} contrato
  * @param {string} id
  * @param {Map<string, any>} parametros ya resueltos, por `lugar:nombre`
@@ -411,14 +419,40 @@ function leerParametros(contrato, id, parametros, quitados, enCabecera, requestB
   };
   for (const p of parametros.values()) {
     if (p.in === 'query' && quitados.includes(p.name)) continue;
+    const lugar = LUGARES[p.in];
+    if (lugar === undefined) {
+      const donde = p.in === 'cookie' ? 'una cookie' : `in: ${p.in}`;
+      errores.push(
+        `${id}: el parámetro \`${p.name}\` va en ${donde}, y ningún SDK lo envía: páselo a la ruta, la query o una cabecera`,
+      );
+      continue;
+    }
     /** @type {string | undefined} */
     let nombre;
     if (p.in === 'path' || p.in === 'query') nombre = String(p.name);
-    else if (p.in === 'header') nombre = porCabecera.get(String(p.name));
-    // Una cabecera sin nombre en el SDK ya anotó su error en leerCabeceras; las cookies no las envía ningún SDK.
+    else nombre = porCabecera.get(String(p.name));
+    // Una cabecera sin nombre en el SDK ya anotó su error en leerCabeceras.
     if (nombre === undefined) continue;
+    const elParametro = `${id}: el parámetro de ${lugar} \`${p.name}\``;
+    if (p.content !== undefined) {
+      errores.push(
+        `${elParametro} se describe con content y no con schema, y el catálogo no sabe cómo serializarlo: ` +
+          'descríbalo con schema',
+      );
+      continue;
+    }
+    const tipo = leerTipo(contrato, p.schema, `${id} ${nombre}`, errores);
+    const compuesto =
+      tipo.t === 'lista' ? 'una lista' : tipo.t === 'mapa' || tipo.t === 'objeto' || tipo.t === 'ref' ? 'un objeto' : undefined;
+    if (compuesto !== undefined) {
+      errores.push(
+        `${elParametro} es ${compuesto}, y el catálogo no da cómo serializarlo (style, explode): use un texto, un ` +
+          'número, un booleano o un enum',
+      );
+      continue;
+    }
     agregar(nombre, {
-      tipo: leerTipo(contrato, p.schema, `${id} ${nombre}`, errores),
+      tipo,
       requerido: p.in === 'path' || p.required === true,
       descripcion: descripcionDe(p) ?? descripcionDe(p.schema),
     });
@@ -441,7 +475,20 @@ function leerParametros(contrato, id, parametros, quitados, enCabecera, requestB
 }
 
 /**
- * El tipo de la primera respuesta 2xx (por código) con cuerpo `application/json`, o `null` si no hay ninguna.
+ * Si un media type es JSON: `application/json` o `application/*+json` (como `application/problem+json`), en
+ * cualquier combinación de mayúsculas y con parámetros o sin ellos (`application/json; charset=utf-8`).
+ * @param {string} tipo
+ * @returns {boolean}
+ */
+function esJson(tipo) {
+  const base = (tipo.split(';')[0] ?? '').trim().toLowerCase();
+  return base === 'application/json' || /^application\/[^/\s]+\+json$/.test(base);
+}
+
+/**
+ * El tipo del cuerpo JSON de la respuesta 2xx que lo declara, o `null` si ninguna declara cuerpo. Son errores, porque
+ * el catálogo los perdería: una 2xx que declara un cuerpo que no es JSON (un SDK trata todo 2xx que no es JSON como un
+ * error, GUIDELINES §5), una 2xx con más de un media type JSON y más de una 2xx con cuerpo.
  * @param {any} contrato
  * @param {string} id
  * @param {any} respuestas
@@ -449,14 +496,36 @@ function leerParametros(contrato, id, parametros, quitados, enCabecera, requestB
  * @returns {Tipo | null}
  */
 function leerRespuesta(contrato, id, respuestas, errores) {
+  /** @type {{ codigo: string, contexto: string, contenido: any }[]} */
+  const conCuerpo = [];
   for (const codigo of Object.keys(respuestas ?? {}).sort()) {
     if (!/^2\d\d$/.test(codigo)) continue;
-    const respuesta = resolver(contrato, respuestas[codigo], `${id} respuesta ${codigo}`, errores);
-    const contenido = respuesta?.content?.['application/json'];
-    if (contenido === undefined) continue;
-    return leerTipo(contrato, contenido.schema, `${id} respuesta ${codigo}`, errores);
+    const contexto = `${id} respuesta ${codigo}`;
+    const respuesta = resolver(contrato, respuestas[codigo], contexto, errores);
+    const tipos = Object.keys(respuesta?.content ?? {});
+    if (tipos.length === 0) continue;
+    const otros = tipos.filter((tipo) => !esJson(tipo));
+    if (otros.length > 0) {
+      errores.push(
+        `${contexto}: declara un cuerpo que no es JSON (${otros.join(', ')}); un SDK trata todo 2xx que no es JSON ` +
+          'como un error (GUIDELINES §5), así que nunca lo devolvería: declárelo como application/json o quítelo',
+      );
+    }
+    const json = tipos.filter(esJson);
+    if (json.length > 1) {
+      errores.push(`${contexto}: más de un media type JSON (${json.join(', ')}), y el catálogo da un solo tipo: deje uno`);
+    }
+    if (json.length > 0) conCuerpo.push({ codigo, contexto, contenido: respuesta.content[String(json[0])] });
   }
-  return null;
+  if (conCuerpo.length > 1) {
+    errores.push(
+      `${id}: más de una respuesta 2xx con cuerpo (${conCuerpo.map((r) => r.codigo).join(', ')}), y el catálogo da un ` +
+        'solo tipo de respuesta: deje el cuerpo en una sola',
+    );
+  }
+  const [primera] = conCuerpo;
+  if (primera === undefined) return null;
+  return leerTipo(contrato, primera.contenido?.schema, primera.contexto, errores);
 }
 
 /**
@@ -724,6 +793,15 @@ function leerEsquemas(contrato, errores) {
   for (const nombre of Object.keys(esquemas).sort()) {
     const esquema = esquemas[nombre];
     if (!esModelo(esquema)) continue;
+    // En un modelo sin properties (y sin additionalProperties, o en false), propertyNames limita las claves de un
+    // objeto que el catálogo daría como un modelo vacío: las perdería.
+    if (esquema.properties === undefined && esquema.propertyNames !== undefined) {
+      errores.push(
+        `esquema ${nombre}: tiene propertyNames sin properties, y el catálogo lo daría como un modelo vacío: declare ` +
+          'sus claves en properties, o agréguele additionalProperties para que sea un mapa',
+      );
+      continue;
+    }
     // Un modelo se lee con `leerTipo`, como un objeto en línea, para que cumpla las mismas reglas: nada junto a un
     // `allOf`, `anyOf` u `oneOf`, ni `enum`, ni `const`, ni `properties` con claves adicionales. Un modelo sin
     // propiedades da un mapa en `leerTipo`; aquí es un modelo vacío.
@@ -771,8 +849,10 @@ function armarArbol(operaciones, errores) {
 }
 
 /**
- * El cuerpo tiene que ser un objeto JSON y ninguna de sus propiedades puede llamarse como un parámetro de ruta o
- * de query: el SDK recibe todo en un solo objeto y manda al cuerpo lo que no es de ruta ni de query.
+ * El cuerpo tiene que ser un objeto JSON con propiedades con nombre, que no admite null, y ninguna de sus propiedades
+ * puede llamarse como un parámetro de ruta o de query: el SDK recibe todo en un solo objeto y manda al cuerpo lo que
+ * no es de ruta ni de query. Un mapa (additionalProperties o propertyNames sin properties) daría un cuerpo sin
+ * propiedades, y un `nullable: true` se perdería.
  * @param {any} contrato
  * @param {string} id
  * @param {any} requestBody
@@ -791,6 +871,20 @@ function revisarCuerpo(contrato, id, requestBody, parametros, errores) {
   if (!esquema) return [];
   if (esquema.type !== 'object') {
     errores.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
+    return [];
+  }
+  if (esquema.nullable === true) {
+    errores.push(`${id} cuerpo: trae nullable: true, y el SDK siempre manda un objeto: quite nullable del esquema del cuerpo`);
+    return [];
+  }
+  const adicionales = esquema.additionalProperties;
+  const admiteOtras = adicionales !== undefined && adicionales !== false;
+  if (esquema.properties === undefined && (admiteOtras || esquema.propertyNames !== undefined)) {
+    const cual = admiteOtras ? 'additionalProperties' : 'propertyNames';
+    errores.push(
+      `${id} cuerpo: es un mapa (${cual} sin properties), y el SDK solo manda al cuerpo propiedades con nombre: ` +
+        'declare sus propiedades en properties',
+    );
     return [];
   }
   // Un cuerpo en línea cumple las reglas de un objeto en línea; el de un `$ref` a un modelo lo revisa `leerEsquemas`.
@@ -911,9 +1005,16 @@ function leerEnums(contrato, errores) {
       errores.push(`esquema ${nombre}: enum tiene valores que no son enteros ni textos`);
       continue;
     }
+    // El tipo base: todos enteros o todos textos. Uno que mezcla no tiene un tipo que lo exprese en cada SDK.
+    const tipo = valores.every((v) => typeof v === 'string') ? 'texto' : valores.every(Number.isInteger) ? 'entero' : undefined;
+    if (tipo === undefined) {
+      errores.push(`esquema ${nombre}: el enum mezcla enteros y textos, y un enum tiene un solo tipo base: deje uno de los dos`);
+      continue;
+    }
     enums.push({
       nombre,
       descripcion: descripcionDe(esquema),
+      tipo,
       valores: nombres.map((n, i) => ({
         nombre: n,
         valor: valores[i],
