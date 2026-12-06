@@ -873,7 +873,7 @@ test('un cuerpo con nullable: true hace fallar el catálogo', () => {
   const propiedades = { a: { type: 'string' } };
   assert.throws(
     () => catalogar(conCuerpoMinimo({ type: 'object', nullable: true, properties: propiedades })),
-    /prueba_v1_leer cuerpo: trae nullable: true/,
+    /prueba_v1_leer cuerpo: admite null/,
   );
   // También el de un $ref a un modelo anulable.
   assert.throws(
@@ -884,7 +884,7 @@ test('un cuerpo con nullable: true hace fallar el catálogo', () => {
           { Modelo: { type: 'object', nullable: true, properties: propiedades } },
         ),
       ),
-    /prueba_v1_leer cuerpo: trae nullable: true/,
+    /prueba_v1_leer cuerpo: admite null/,
   );
   const op = catalogar(conCuerpoMinimo({ type: 'object', properties: propiedades })).operaciones[0];
   assert.deepEqual(op.enCuerpo, ['a']);
@@ -954,21 +954,51 @@ test('propertyNames junto a properties hace fallar el catálogo: en un modelo, e
   );
 });
 
-test('un rango 2XX o un default con cuerpo hace fallar el catálogo; sin cuerpo no cambian la respuesta', () => {
+test('un rango 2XX con cuerpo hace fallar el catálogo; sin cuerpo no cambia la respuesta', () => {
   const json = { 'application/json': { schema: { type: 'string' } } };
-  for (const codigo of ['2XX', '2xx', 'default']) {
+  for (const codigo of ['2XX', '2xx']) {
     assert.throws(
       () =>
         catalogar(conRespuestas({ 200: { description: 'OK', content: json }, [codigo]: { description: 'Otra', content: json } })),
-      new RegExp(`prueba_v1_leer respuesta ${codigo}: (el rango ${codigo}|default) declara un cuerpo`),
+      new RegExp(`prueba_v1_leer respuesta ${codigo}: el rango ${codigo} declara un cuerpo`),
       codigo,
     );
     const otra = { description: 'Otra' };
     const sinCuerpo = catalogar(conRespuestas({ 200: { description: 'OK', content: json }, [codigo]: otra }));
     assert.deepEqual(sinCuerpo.operaciones[0].respuesta, { t: 'texto' }, codigo);
-    const solo = catalogar(conRespuestas({ [codigo]: { description: 'Otra' } }));
+    const solo = catalogar(conRespuestas({ [codigo]: otra }));
     assert.equal(solo.operaciones[0].respuesta, null, codigo);
   }
+});
+
+test('un default con cuerpo junto a un 2xx exacto es la respuesta de error y no cambia la respuesta', () => {
+  const json = { 'application/json': { schema: { type: 'string' } } };
+  const error = { 'application/json': { schema: { type: 'object', properties: { Codigo: { type: 'string' } } } } };
+  const op = catalogar(
+    conRespuestas({ 200: { description: 'OK', content: json }, default: { description: 'Error', content: error } }),
+  ).operaciones[0];
+  assert.deepEqual(op.respuesta, { t: 'texto' });
+  // También por un $ref a components.responses, el patrón de siempre.
+  const contrato = conRespuestas({
+    200: { description: 'OK', content: json },
+    default: { $ref: '#/components/responses/Error' },
+  });
+  contrato.components.responses = { Error: { description: 'Error', content: error } };
+  assert.deepEqual(catalogar(contrato).operaciones[0].respuesta, { t: 'texto' });
+});
+
+test('un default con cuerpo sin ningún 2xx exacto hace fallar el catálogo; sin cuerpo da respuesta null', () => {
+  const json = { 'application/json': { schema: { type: 'string' } } };
+  assert.throws(
+    () => catalogar(conRespuestas({ default: { description: 'Otra', content: json } })),
+    /prueba_v1_leer respuesta default: default declara un cuerpo y la operación no declara ningún código 2xx exacto/,
+  );
+  // Un rango 2XX no es un código exacto: no convierte a default en la respuesta de error.
+  assert.throws(
+    () => catalogar(conRespuestas({ '2XX': { description: 'OK' }, default: { description: 'Otra', content: json } })),
+    /prueba_v1_leer respuesta default: default declara un cuerpo/,
+  );
+  assert.equal(catalogar(conRespuestas({ default: { description: 'Otra' } })).operaciones[0].respuesta, null);
 });
 
 test('un parámetro sin schema ni content hace fallar el catálogo', () => {
@@ -990,8 +1020,9 @@ test('un override no dispensa las reglas que impiden perder el cuerpo en silenci
   for (const [esquema, mensaje] of [
     [{ type: 'object', additionalProperties: { type: 'string' } }, 'es un mapa'],
     [{ type: 'object', propertyNames: { enum: ['a'] } }, 'es un mapa'],
-    [{ type: 'object', nullable: true, properties: propiedades }, 'trae nullable: true'],
-    [{ type: 'string', nullable: true }, 'trae nullable: true'],
+    [{ type: 'object', nullable: true, properties: propiedades }, 'admite null'],
+    [{ type: 'string', nullable: true }, 'admite null'],
+    [{ type: ['object', 'null'], properties: propiedades }, 'admite null'],
     [{ type: 'object', properties: propiedades, propertyNames: { enum: ['a'] } }, 'tiene properties y propertyNames'],
   ]) {
     assert.throws(() => conOverride(esquema), new RegExp(`prueba_v1_leer cuerpo: ${mensaje}`), JSON.stringify(esquema));
@@ -1001,4 +1032,37 @@ test('un override no dispensa las reglas que impiden perder el cuerpo en silenci
   assert.deepEqual(conOverride({ type: 'string' }).operaciones[0].enCuerpo, []);
   const choca = conOverride({ type: 'object', properties: { formato: { type: 'string' } } });
   assert.deepEqual(choca.operaciones[0].enCuerpo, ['formato']);
+});
+
+test('un enum cuyo type contradice sus valores hace fallar el catálogo', () => {
+  for (const [esquema, mensaje] of [
+    [{ type: 'string', enum: [1, 2] }, 'declara type "string", pero sus valores son enteros'],
+    [{ type: 'integer', enum: ['a', 'b'] }, 'declara type "integer", pero sus valores son textos'],
+    [{ type: 'boolean', enum: [1, 2] }, 'declara type "boolean", pero sus valores son enteros'],
+    [{ type: ['integer', 'string'], enum: [1, 2] }, 'declara type \\["integer","string"\\], pero sus valores son enteros'],
+  ]) {
+    const varnames = esquema.enum.map((_, i) => `V${i}`);
+    assert.throws(
+      () => catalogar(minimo({}, { Contradice: { ...esquema, 'x-enum-varnames': varnames } })),
+      new RegExp(`esquema Contradice: el enum ${mensaje}`),
+      JSON.stringify(esquema),
+    );
+  }
+  // Coinciden: number con enteros, y type en lista sin null.
+  const bien = catalogar(
+    minimo(
+      {},
+      {
+        Numero: { type: 'number', enum: [1], 'x-enum-varnames': ['Uno'] },
+        Lista: { type: ['string'], enum: ['a'], 'x-enum-varnames': ['A'] },
+      },
+    ),
+  );
+  assert.deepEqual(
+    bien.enums.map((e) => [e.nombre, e.tipo]),
+    [
+      ['Lista', 'texto'],
+      ['Numero', 'entero'],
+    ],
+  );
 });

@@ -493,8 +493,8 @@ function esJson(tipo) {
 /**
  * El tipo del cuerpo JSON de la respuesta 2xx que lo declara, o `null` si ninguna declara cuerpo. Son errores, porque
  * el catálogo los perdería: una 2xx que declara un cuerpo que no es JSON (un SDK trata todo 2xx que no es JSON como un
- * error, GUIDELINES §5), una 2xx con más de un media type JSON, más de una 2xx con cuerpo, y un rango `2XX` o un
- * `default` con cuerpo.
+ * error, GUIDELINES §5), una 2xx con más de un media type JSON, más de una 2xx con cuerpo, un rango `2XX` con cuerpo,
+ * y un `default` con cuerpo en una operación sin ningún código 2xx exacto.
  * @param {any} contrato
  * @param {string} id
  * @param {any} respuestas
@@ -504,18 +504,26 @@ function esJson(tipo) {
 function leerRespuesta(contrato, id, respuestas, errores) {
   /** @type {{ codigo: string, contexto: string, contenido: any }[]} */
   const conCuerpo = [];
-  for (const codigo of Object.keys(respuestas ?? {}).sort()) {
+  const codigos = Object.keys(respuestas ?? {}).sort();
+  const hayExacto = codigos.some((codigo) => /^2\d\d$/.test(codigo));
+  for (const codigo of codigos) {
     const contexto = `${id} respuesta ${codigo}`;
-    // Un rango (`2XX`) o `default` con cuerpo: el catálogo no sabe si ese cuerpo es el de un éxito ni de qué código.
-    // Sin cuerpo no cambian `respuesta`: un SDK da «sin datos» para un 2xx sin cuerpo, como si no estuvieran.
+    // Un `default` junto a un código 2xx exacto es la respuesta de error de siempre: los SDK clasifican lo que no es
+    // 2xx por su status, como en catalog-v1. Sin ningún 2xx exacto, `default` sería la respuesta de éxito, y su cuerpo
+    // se perdería.
+    if (codigo === 'default' && hayExacto) continue;
+    // Un rango (`2XX`), o ese `default`, con cuerpo: el catálogo no sabe de qué código es. Sin cuerpo no cambian
+    // `respuesta`: un SDK da «sin datos» para un 2xx sin cuerpo, como si no estuvieran.
     const rango = /^2XX$/i.test(codigo);
     if (rango || codigo === 'default') {
       const declarada = resolver(contrato, respuestas[codigo], contexto, errores);
       if (Object.keys(declarada?.content ?? {}).length > 0) {
-        const cual = rango ? `el rango ${codigo}` : 'default';
         errores.push(
-          `${contexto}: ${cual} declara un cuerpo, y el catálogo solo lee el cuerpo de un código 2xx exacto: ` +
-            'declárelo bajo su código (200, 201, …) o quite el content',
+          rango
+            ? `${contexto}: el rango ${codigo} declara un cuerpo, y el catálogo solo lee el cuerpo de un código 2xx ` +
+                'exacto: declárelo bajo su código (200, 201, …) o quite el content'
+            : `${contexto}: default declara un cuerpo y la operación no declara ningún código 2xx exacto, así que ` +
+                'default sería la respuesta de éxito: declare el éxito bajo su código (200, 201, …)',
         );
       }
       continue;
@@ -830,8 +838,8 @@ function leerEsquemas(contrato, errores) {
   for (const nombre of Object.keys(esquemas).sort()) {
     const esquema = esquemas[nombre];
     if (!esModelo(esquema)) continue;
-    // En un modelo sin properties (y sin additionalProperties, o en false), propertyNames limita las claves de un
-    // objeto que el catálogo daría como un modelo vacío: las perdería.
+    // Un modelo sin properties no trae additionalProperties, o lo trae en false: eso lo garantiza `esModelo`. Ahí
+    // propertyNames limita las claves de un objeto que el catálogo daría como un modelo vacío: las perdería.
     if (esquema.properties === undefined && esquema.propertyNames !== undefined) {
       errores.push(
         `esquema ${nombre}: tiene propertyNames sin properties, y el catálogo lo daría como un modelo vacío: declare ` +
@@ -910,8 +918,11 @@ function revisarCuerpo(contrato, id, requestBody, parametros, errores, dispensab
   }
   const esquema = resolverEsquema(contrato, crudo, `${id} cuerpo`, dispensables);
   if (!esquema) return [];
-  if (esquema.nullable === true) {
-    errores.push(`${id} cuerpo: trae nullable: true, y el SDK siempre manda un objeto: quite nullable del esquema del cuerpo`);
+  if (esAnulable(esquema)) {
+    errores.push(
+      `${id} cuerpo: admite null (nullable: true o null en type), y el SDK siempre manda un objeto: quite null del ` +
+        'esquema del cuerpo',
+    );
   }
   if (esquema.type !== 'object') {
     dispensables.push(`${id}: el cuerpo no es un objeto (type: ${JSON.stringify(esquema.type)})`);
@@ -1054,6 +1065,19 @@ function leerEnums(contrato, errores) {
     const tipo = valores.every((v) => typeof v === 'string') ? 'texto' : valores.every(Number.isInteger) ? 'entero' : undefined;
     if (tipo === undefined) {
       errores.push(`esquema ${nombre}: el enum mezcla enteros y textos, y un enum tiene un solo tipo base: deje uno de los dos`);
+      continue;
+    }
+    // El `type` del esquema, si viene, tiene que decir lo mismo que sus valores: `string` para textos, `integer` (o
+    // `number`, que admite enteros) para enteros. Un `type` con null ya es un error (arriba); uno en lista sin null
+    // (`["integer"]`) vale lo mismo que su tipo.
+    const declarado = esquema.type;
+    const permitidos = tipo === 'texto' ? ['string'] : ['integer', 'number'];
+    const declarados = declarado === undefined ? [] : Array.isArray(declarado) ? declarado : [declarado];
+    if (!declarados.every((t) => permitidos.includes(t))) {
+      errores.push(
+        `esquema ${nombre}: el enum declara type ${JSON.stringify(declarado)}, pero sus valores son ` +
+          `${tipo === 'texto' ? 'textos' : 'enteros'}: corrija type o los valores`,
+      );
       continue;
     }
     enums.push({
