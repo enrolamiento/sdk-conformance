@@ -642,6 +642,41 @@
       "esperado": {
         "intentos": 2
       }
+    },
+    {
+      "nombre": "200 HTML en caf_v1_descargar: un solo pedido",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "text/html"
+            },
+            "cuerpo": "<html><body>Aviso</body></html>"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeApi"
+      }
     }
   ]
 }

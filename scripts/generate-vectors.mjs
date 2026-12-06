@@ -283,6 +283,8 @@ function definicionesDeParametros() {
 }
 
 const ERROR_SIN_REINTENTO = { maxReintentos: 0 };
+const HTML = { 'Content-Type': 'text/html' };
+const JSON_ = { 'Content-Type': 'application/json' };
 
 function definicionesDeErrores() {
   const r = (status, cabeceras, cuerpo) => ({ status, cabeceras, cuerpo });
@@ -313,6 +315,45 @@ function definicionesDeErrores() {
     { nombre: 'texto plano sin código', respuesta: r(500, {}, 'Ocurrió un error.') },
     { nombre: 'cuerpo vacío', respuesta: r(500, {}, '') },
     { nombre: 'código con caracteres que se codifican en la URL de ayuda', respuesta: r(500, { 'X-Codigo-Error': 'COD#1' }, 'COD#1:x') },
+    // Desde vectors-v2 (Node 0.7.0, GUIDELINES §5): el HTML nunca queda en `mensaje`, uno por familia. El 504 sin
+    // código con HTML ya está arriba («504 sin código: tiempo agotado»): su texto fijo no cambia.
+    { nombre: '409 sin código con una página HTML', respuesta: r(409, HTML, '<html><body>Too Many Requests</body></html>') },
+    { nombre: '401 con una página HTML', respuesta: r(401, HTML, '<!DOCTYPE html><html><body>Unauthorized</body></html>') },
+    {
+      nombre: '401 con Message HTML: el texto por omisión del 401',
+      respuesta: r(401, JSON_, '{"Message":"<html><body>Authorization has been denied.</body></html>"}'),
+    },
+    {
+      nombre: 'código en cabecera con mensaje HTML',
+      respuesta: r(500, { 'X-Codigo-Error': 'SII_ERROR_CXN' }, 'SII_ERROR_CXN:<html><body>Error</body></html>'),
+    },
+    {
+      nombre: 'código en cabecera y una página HTML sin el código',
+      respuesta: r(500, { 'X-Codigo-Error': 'UKN' }, '<!DOCTYPE html><html><body>Error</body></html>'),
+    },
+    { nombre: 'código y subcódigo en el cuerpo con mensaje HTML', respuesta: r(500, {}, 'CERT_ERROR:CERT_REVOCADO:<body>Revocado</body>') },
+    { nombre: 'error del framework con Message HTML', respuesta: r(404, JSON_, '{"Message":"<html><body>Not Found</body></html>"}') },
+    {
+      nombre: 'página HTML sin código: intermediario',
+      respuesta: r(403, HTML, '<html><head><title>403 Forbidden</title></head><body>Request blocked.</body></html>'),
+    },
+    // Un 2xx que no es JSON: la clase base ErrorDeApi, con el status recibido y el texto fijo «2xx no JSON».
+    {
+      nombre: '200 con una página HTML: no es éxito',
+      respuesta: r(200, HTML, '<!DOCTYPE html><html><head><title>Aviso</title></head><body>Servicio no disponible</body></html>'),
+    },
+    { nombre: '200 con un JSON cortado', respuesta: r(200, JSON_, '{"rut":"11111111-1","estado":') },
+    // Los bordes de la detección de HTML, con un 500 sin código: si es HTML, el texto «HTML de intermediario»; si no,
+    // el cuerpo tal como llega.
+    { nombre: 'borde: <header> no es HTML', respuesta: r(500, {}, '<header>Aviso</header>') },
+    { nombre: 'borde: <bodyguard> no es HTML', respuesta: r(500, {}, '<bodyguard>Aviso</bodyguard>') },
+    { nombre: 'borde: <html cortado al final es HTML', respuesta: r(500, {}, 'Respuesta del proxy: <html') },
+    { nombre: 'borde: <HTML> en mayúsculas es HTML', respuesta: r(500, {}, '<HTML><BODY>Forbidden</BODY></HTML>') },
+    { nombre: 'borde: BOM antes de <!doctype es HTML', respuesta: r(500, {}, '﻿<!doctype html><title>Bloqueado</title>') },
+    { nombre: 'borde: U+00A0 antes de <!doctype es HTML', respuesta: r(500, {}, ' <!DOCTYPE html><title>Bloqueado</title>') },
+    // U+2003 no es blanco: la condición del comienzo no se cumple y decide la de «html o body en cualquier parte».
+    { nombre: 'borde: U+2003 antes de <html> es HTML', respuesta: r(500, {}, ' <html><title>Bloqueado</title></html>') },
+    { nombre: 'borde: U+2003 antes de <head> no es HTML', respuesta: r(500, {}, ' <head><title>x</title></head>') },
   ];
 }
 
@@ -412,6 +453,13 @@ function definicionesDeReintentos() {
     { nombre: 'error de negocio sin código no se reintenta', ...consultar, respuestas: [{ status: 500, cuerpo: 'Ocurrió un error.' }] },
     { nombre: '401 no se reintenta', ...consultar, respuestas: [{ status: 401, cuerpo: '' }] },
     { nombre: 'x-irreversible e idempotente (caf.anular): red caída y luego 200', ...anular, respuestas: [red, ok] },
+    // Desde vectors-v2: un 2xx que no es JSON nunca se reintenta. Viene un 200 válido después: un SDK que reintentara
+    // lo usaría y no lanzaría.
+    {
+      nombre: '200 HTML en caf_v1_descargar: un solo pedido',
+      ...descargar,
+      respuestas: [{ status: 200, cabeceras: { 'Content-Type': 'text/html' }, cuerpo: '<html><body>Aviso</body></html>' }, ok],
+    },
   ];
 }
 

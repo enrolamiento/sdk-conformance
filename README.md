@@ -26,17 +26,20 @@ del repositorio es para quien escribe o mantiene un SDK.
 
    ```sh
    git submodule add https://github.com/enrolamiento/sdk-conformance conformance
-   git -C conformance checkout vectors-v1
+   git -C conformance checkout vectors-v2
    ```
 
    o descargándolos en la CI:
 
    ```sh
-   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v1.tar.gz | tar -xz
+   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v2.tar.gz | tar -xz
    ```
 
 2. Escriba en las pruebas del SDK un ejecutor que lea cada `vectors/*.json` y corra cada caso como se explica abajo.
 3. Corra ese ejecutor en la CI del SDK. Subir de etiqueta es un cambio del SDK, con su entrada en el CHANGELOG.
+
+Qué etiqueta elegir y qué pasa cada SDK publicado: [Versiones y etiquetas](#versiones-y-etiquetas) y
+[Compatibilidad](#compatibilidad).
 
 ## Cómo se leen los vectores
 
@@ -91,12 +94,15 @@ En todos los archivos:
   - `clase`: la clase del error;
   - `jerarquia`: sus clases de la propia a `EnrolamientoError`;
   - los campos `status`, `codigo`, `subcodigo`, `mensaje`, `reintentable`, `operacion` y `urlDeAyuda`.
+- **Un 2xx también es un caso de error** si su cuerpo no es JSON: el SDK lanza un `ErrorDeApi` de la clase base, con
+  ese `status` (decisión 5 de la guía, desde `vectors-v2`). El ejecutor no puede suponer que `status` no es 2xx.
 
 ### `reintentos.json`
 
 - **Entrada**: `operacion`, `params`, `opcionesDelCliente` (si viene) y `respuestas`, la secuencia que devuelve el
   transporte simulado, una por intento. `{ "red": true }` es una falla de red, sin respuesta; las demás traen
-  `status`, `cabeceras` y `cuerpo`.
+  `status`, `cabeceras` y `cuerpo`. La secuencia puede traer más respuestas que las que el SDK pide: las que sobran
+  no se usan, y no es un error.
 - **Esperado**:
   - `intentos`: cuántos pedidos hizo el SDK;
   - `lanza`: la clase del error final; si no viene, la llamada terminó bien.
@@ -120,8 +126,9 @@ ENROLAMIENTO_SDK=../enrolamiento-node npm run generate
 ```
 
 La generación es determinista: fechas, secretos y relojes fijos, sin azar ni red. Si un cambio del SDK de Node
-cambia un vector, el cambio va primero a [`GUIDELINES.md`](GUIDELINES.md) y sale con una etiqueta nueva
-(`vectors-v2`, …): los SDK suben de etiqueta cuando lo implementan.
+cambia un vector, el cambio va primero a [`GUIDELINES.md`](GUIDELINES.md) y sale con una etiqueta nueva (ver
+[Versiones y etiquetas](#versiones-y-etiquetas)): los SDK suben de etiqueta cuando lo implementan. Un caso existente
+nunca cambia lo que espera: una regla nueva llega con casos nuevos.
 
 ## El catálogo
 
@@ -133,8 +140,8 @@ de Node genera su código desde el catálogo, sin leer el contrato por su cuenta
 node scripts/catalog.mjs contract/openapi.json > contract/catalog.json
 ```
 
-Como los vectores, se fija a una etiqueta de este repositorio (`catalog-v1`), nunca a `main`: el SDK corre el script
-de esa etiqueta sobre su `contract/openapi.json`, commitea el `catalog.json` y su CI lo regenera y falla si hay
+Como los vectores, se fija a una etiqueta de este repositorio (`catalog-v1.1`, …), nunca a `main`: el SDK corre el
+script de esa etiqueta sobre su `contract/openapi.json`, commitea el `catalog.json` y su CI lo regenera y falla si hay
 diferencias. La salida es determinista: JSON con dos espacios, las claves de todo objeto ordenadas, `\n` al final, y
 los mismos bytes cualquiera sea el orden de las rutas y los esquemas del contrato. Si el contrato trae algo que el
 catálogo no sabe traducir, el script falla con un error por problema, cada uno con su operación o su esquema.
@@ -159,7 +166,7 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
     "parametros": {"rut": {"tipo": {"t": "texto"}, "requerido": true, "descripcion": "RUT de la empresa."}},
     "respuesta": {"t": "texto"}
   }],
-  "enums": [{"nombre": "EstadoCertificacion", "descripcion": "…",
+  "enums": [{"nombre": "EstadoCertificacion", "descripcion": "…", "tipo": "entero",
              "valores": [{"nombre": "Completada", "valor": 2, "descripcion": "…"}]}],
   "esquemas": {"Estadisticas": {"descripcion": "Estadisticas de las certificaciones.",
                                 "propiedades": {"Total": {"tipo": {"t": "entero"}, "requerido": false, "descripcion": "…"}}}}
@@ -170,6 +177,9 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
 
 - **`formato`**: la versión del formato del catálogo. Cambiar la forma del JSON sube `formato` y sale con una etiqueta
   nueva (`catalog-v2`, …); los SDK suben de etiqueta cuando lo implementan.
+- **Claves desconocidas**: un generador ignora toda clave que no conoce, en cualquier objeto del catálogo. Una clave
+  opcional nueva (como `tipo` en `enums`, desde `catalog-v1.1`) no sube `formato`: sale con una etiqueta `catalog-vN.M`.
+  Un generador de `catalog-v1` lee igual el catálogo de `catalog-v1.1`.
 - **`versionDelContrato`**: el `info.version` del contrato.
 - **`operaciones`**: una por operación del contrato, ordenadas por `id`. Las que son alias (`x-alias-de`) no están.
   - `id`: el `operationId`.
@@ -179,11 +189,32 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
     convención: compara los nombres partidos en `.`, `_` y cada paso de minúscula a mayúscula, sin distinguir
     mayúsculas (`detalle_folios` y `detalleFolios` chocan).
   - `resumen`: el `summary`, que documenta el método.
-  - De `metodo` a `reintentable`, los campos significan lo mismo que en el `Operacion` del SDK de Node
-    (`src/request.ts`): `enRuta` en el orden de la plantilla, `enQuery` y `enCuerpo` ordenados, `enCabecera` del
-    nombre en el SDK (la cabecera sin `X-`, en camelCase) a la cabecera HTTP, `cuerpo` `plano` o `ninguno`,
-    `idempotente` por `x-idempotente`, `ambiente` `no`, `query` o `ruta`, y `ambienteObligatorio` en toda operación
-    que recibe `ambiente`.
+  - `metodo`: el método HTTP (`GET`, `POST`, `PUT` o `DELETE`). `ruta`: la plantilla del contrato, con sus
+    `{parametro}`.
+  - `enRuta`: los parámetros de ruta, en el orden de la plantilla. `enQuery`: los de query que ofrece el método,
+    ordenados. `enCuerpo`: las propiedades del cuerpo, ordenadas. Lo que el llamador pasa por uno de esos nombres va
+    a ese lugar.
+  - `enCabecera`: del nombre del parámetro en el SDK (la cabecera sin `X-`, en camelCase: `consultarSii`) a la
+    cabecera HTTP que se envía (`X-Consultar-Sii`).
+  - `cuerpo`: `plano` si la operación recibe un cuerpo JSON, armado con las propiedades de `enCuerpo`; `ninguno` si
+    no recibe cuerpo.
+  - `idempotente`: `true` solo si el contrato marca la operación con `x-idempotente: true`; cualquier otro valor
+    (`false`, `"desconocido"`, ninguno) es `false`. Lo usan las reglas 1 y 5 de la
+    [decisión 4](GUIDELINES.md#4-reintentos-solo-según-el-contrato).
+  - `ambiente`: dónde va `ambiente`: `query`, `ruta` o `no` (la operación no lo recibe).
+  - `ambienteObligatorio`: es redundante. Vale siempre lo mismo que `ambiente != "no"`: toda operación que recibe
+    `ambiente` lo exige, lo marque el contrato con `x-sdk-ambiente-obligatorio` o no, porque sin él la API opera en
+    producción. Un SDK puede decidir con `ambiente` solo, como manda la
+    [decisión 2](GUIDELINES.md#2-ambiente); el campo queda por compatibilidad con `catalog-v1`.
+  - `reintentable`: las tres listas de `x-reintentable` tal cual, `automatico`, `manual` y `nunca`, vacías si el
+    contrato no trae una. Cada entrada es un texto, y es una de dos cosas:
+    - un status HTTP escrito como texto, tres dígitos (`"409"`, `"429"`): calza con una respuesta de ese status. En
+      el contrato 1.19.0 solo aparecen en `automatico`;
+    - un código de error (`"CAF_REQUEST_IN_PROGRESS"`): calza con el `codigo` del error.
+
+    El `"409"` de `automatico` es el límite de pedidos, que no trae código: un 409 **con** código lo decide su
+    código, no el status. Un código en `manual` o en `nunca` gana sobre su status en `automatico`. Cómo se usan las
+    listas y en qué orden: [decisión 4](GUIDELINES.md#4-reintentos-solo-según-el-contrato).
   - `irreversible`: `true` solo si el contrato marca la operación con `x-irreversible: true`.
   - `queryFija`: parámetros de query que el SDK envía siempre, con ese valor; el método no los ofrece (no están en
     `enQuery` ni en `parametros`). Salen de [`scripts/catalog-overrides.mjs`](scripts/catalog-overrides.mjs), los
@@ -195,10 +226,33 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
     `ambienteObligatorio`. `descripcion` es la del contrato, o `null`. Los `default` del contrato no están, a
     propósito: un SDK nunca envía un valor por omisión que el llamador no dio (por ejemplo, nunca un `ambiente`;
     decisión 2 de la guía), y la API aplica los suyos.
-  - `respuesta`: el tipo del cuerpo JSON de la primera respuesta 2xx, o `null` si ninguna trae JSON.
+
+    Un parámetro que el catálogo no podría expresar es un error, en vez de perderse:
+    - uno en una cookie (`in: cookie`): ningún SDK lo envía;
+    - uno descrito con `content` en vez de `schema`, o sin ninguno de los dos: el catálogo no sabe cómo serializarlo
+      ni de qué tipo es;
+    - uno de ruta, de query o de cabecera que es una lista o un objeto (también un `$ref` a un modelo o un mapa): el
+      catálogo no da cómo serializarlo (`style`, `explode`). En el cuerpo sí puede serlo.
+  - `respuesta`: el tipo del cuerpo JSON de la única respuesta 2xx que declara cuerpo, o `null` si ninguna lo
+    declara (un SDK da entonces «sin datos»). Solo se leen los códigos 2xx exactos (`200`, `201`, …). Cuenta como
+    JSON todo media type `application/json`, con parámetros o sin ellos (`application/json; charset=utf-8`), y todo
+    `application/*+json` (`application/problem+json`), sin distinguir mayúsculas. Son errores, porque el catálogo
+    perdería algo:
+    - una 2xx que declara un cuerpo que no es JSON (`text/html`, `application/pdf`, …), sola o como alternativa a un
+      JSON: un SDK trata todo 2xx que no es JSON como un error ([decisión 5](GUIDELINES.md#un-2xx-que-no-es-json)),
+      así que nunca lo devolvería;
+    - una 2xx con dos media types JSON, o más de una 2xx con cuerpo: el catálogo da un solo tipo de respuesta;
+    - un rango `2XX` con cuerpo: el catálogo no sabe de qué código es. Sin cuerpo no cambia nada;
+    - un `default` con cuerpo en una operación sin ningún código 2xx exacto: `default` sería la respuesta de éxito.
+      Junto a un 2xx exacto, `default` se ignora: es la respuesta de error, y los SDK clasifican los errores por su
+      status.
 - **`enums`**: los esquemas con `x-enum-varnames`, ordenados por nombre. `descripcion` es la del esquema, o `null`.
-  `valores` va en el orden del contrato, con el nombre de `x-enum-varnames`, el valor de `enum` (en 1.19.0 todos son
-  enteros) y la descripción de `x-enum-descriptions`, o `null`. Un enum sin valores (`enum: []`) es un error. Un
+  `tipo` es el tipo base de sus valores: `"entero"` si todos son enteros, `"texto"` si todos son textos (desde
+  `catalog-v1.1`; en 1.19.0 todos son `"entero"`). `valores` va en el orden del contrato, con el nombre de
+  `x-enum-varnames`, el valor de `enum` y la descripción de `x-enum-descriptions`, o `null`. Son errores un enum sin
+  valores (`enum: []`), uno que mezcla enteros y textos (un enum tiene un solo tipo base) y uno cuyo `type`
+  contradice sus valores: con textos, `type` tiene que ser `string`; con enteros, `integer` o `number`; sin `type`,
+  decide `tipo`. Un
   enum con `x-enum-varnames` nunca es anulable: un `null` en su `enum`, `"null"` en su `type` o `nullable: true` es
   un error. Un valor que puede ser `null` se escribe con `anyOf` del `$ref` al enum y `{"type": "null"}`.
 - **`esquemas`**: los modelos de `components.schemas` (objetos con propiedades), por nombre. `descripcion` es la del
@@ -213,9 +267,25 @@ Para el contrato 1.19.0, una prueba (`scripts/catalog.test.mjs`) compara cada op
   traduce.
 
 El esquema del cuerpo de una operación, del que salen `enCuerpo` y sus `parametros`, no es un tipo del catálogo,
-pero cumple las mismas reglas: tiene que ser `"type": "object"`; si es un `$ref`, a un modelo, que cumple las
-reglas de los modelos; si está en línea, las de un objeto en línea (las claves junto a una combinación, `enum`,
-`const` y `additionalProperties`). Sus propiedades son tipos como los demás.
+pero cumple las mismas reglas: tiene que ser `"type": "object"` bajo `application/json`; si es un `$ref`, a un
+modelo, que cumple las reglas de los modelos; si está en línea, las de un objeto en línea (las claves junto a una
+combinación, `enum`, `const` y `additionalProperties`), y ninguna de sus propiedades se llama como un parámetro de
+ruta o de query. Sus propiedades son tipos como los demás.
+
+Además, el cuerpo no puede perder nada en silencio. Son errores:
+
+- un cuerpo que admite `null` (`nullable: true`, o `"null"` en `type`): el SDK siempre manda un objeto;
+- un cuerpo que es un mapa (`additionalProperties` sin `properties`) o que solo trae `propertyNames`: el SDK solo
+  manda al cuerpo propiedades con nombre, y `enCuerpo` quedaría vacío;
+- `propertyNames` junto a `properties`, en el cuerpo o en cualquier objeto: el tipo `objeto` del catálogo no limita
+  los nombres de sus claves. Un modelo que solo trae `propertyNames` también es un error: saldría como un modelo
+  vacío.
+
+Una entrada de [`scripts/catalog-overrides.mjs`](scripts/catalog-overrides.mjs) dispensa las reglas del cuerpo que ya
+estaban en `catalog-v1` (las del párrafo de arriba): acepta el cuerpo de su operación tal como venga. Las de esta
+lista, nuevas en `catalog-v1.1`, se revisan siempre, con override o sin él, porque ningún campo de una entrada
+reemplaza el cuerpo. También se revisa siempre la regla de `catalog-v1` que prohíbe una propiedad del cuerpo que se
+llama como `ambiente` sin distinguir mayúsculas (`Ambiente`): haría pasar una errata de `ambiente` por el cuerpo.
 
 Del `propertyNames` de un mapa el catálogo solo lee el `enum` (ver `claves`, abajo). Cumple la regla de las claves
 junto a un `$ref`, y un `const`, `anyOf`, `oneOf` o `allOf` en él es un error: el mapa aceptaría cualquier clave.
@@ -262,6 +332,49 @@ Todos llevan `"anulable": true` cuando el valor puede ser `null`. Un esquema es 
 Junto a un `$ref`, un `anyOf`, un `oneOf` o un `allOf` solo se aceptan `description`, `default`, `example` y
 `examples`, que no cambian el tipo. Cualquier otra clave (`type`, `nullable`, `enum`, `required`, otra combinación,
 …) es un error, porque el catálogo la ignoraría: un `nullable: true` junto a un `$ref` no hace anulable nada.
+
+## Versiones y etiquetas
+
+Los vectores y el catálogo se versionan por separado, cada uno con sus etiquetas. Un SDK fija la de cada pieza que
+usa, nunca `main`:
+
+| Etiqueta | Cuándo sale |
+|---|---|
+| `catalog-vN.M` | Errores nuevos o claves opcionales nuevas, sin cambiar la forma: un generador de `catalog-vN` la lee igual. |
+| `catalog-vN+1` | Con un `formato` nuevo. |
+| `vectors-vN.M` | Casos nuevos que todo SDK que pasa `vectors-vN` ya pasa. |
+| `vectors-vN+1` | Casos que un SDK de `vectors-vN` no pasaría: una regla nueva o distinta de la guía. |
+
+Las etiquetas no se mueven ni se borran, ni siquiera para «arreglarlas»: un SDK que ayer pasaba en verde contra una
+etiqueta sigue pasando mañana. Un arreglo sale con una etiqueta nueva, y cada SDK sube su pin cuando lo adopta.
+
+- **Quién las crea:** `enrolabot`, a mano, con `git tag -a` y un mensaje que dice qué agrega la etiqueta. No hay
+  workflow que las cree: no publican ningún paquete. `catalog-v1` y `vectors-v1` son livianas, de antes de esta regla.
+- **Qué lo impide:** un ruleset del repositorio sobre todas las etiquetas bloquea moverlas (`update`) y borrarlas
+  (`deletion`), sin ninguna excepción, ni para los admins: saltárselo exige editar el ruleset a propósito. Otro
+  ruleset deja crear etiquetas solo a los admins de la organización.
+
+Las publicadas:
+
+| Etiqueta | Qué trae |
+|---|---|
+| `vectors-v1` | Los primeros vectores, generados con el SDK de Node 0.5.0. |
+| `catalog-v1` | El catálogo con `formato` 1. |
+| `vectors-v2` | Generados con Node 0.7.0. Agrega los casos de la [decisión 5](GUIDELINES.md#5-errores): un 2xx que no es JSON es un error y nunca se reintenta, y el HTML nunca queda en `mensaje`. Ningún caso de `vectors-v1` cambia. |
+| `catalog-v1.1` | `tipo` en cada enum, y errores para lo que el catálogo perdería en silencio. Con el contrato 1.19.0, el catálogo es el de `catalog-v1` más `tipo`. |
+
+## Compatibilidad
+
+Qué etiquetas pasa cada SDK publicado, en su CI. Se actualiza con cada publicación de un SDK.
+
+| SDK | Versión | Vectores | Catálogo |
+|---|---|---|---|
+| Node | 0.6.1 | `vectors-v1` | — |
+| Node | 0.7.0 | `vectors-v2` | — |
+| .NET | 0.1.0 | `vectors-v1` | — |
+| PHP | 0.1.0 | `vectors-v1` | `catalog-v1` |
+
+El SDK de Node es la referencia: genera los vectores, y no usa el catálogo. .NET genera su código desde el contrato.
 
 ## Licencia
 

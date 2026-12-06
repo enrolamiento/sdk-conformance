@@ -534,6 +534,562 @@
         "operacion": "certificaciones_v1_consultar",
         "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-COD%231"
       }
+    },
+    {
+      "nombre": "409 sin código con una página HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 409,
+          "cabeceras": {
+            "Content-Type": "text/html"
+          },
+          "cuerpo": "<html><body>Too Many Requests</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeLimite",
+        "jerarquia": [
+          "ErrorDeLimite",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 409,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Se excedió el número de pedidos permitido.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "401 con una página HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {
+            "Content-Type": "text/html"
+          },
+          "cuerpo": "<!DOCTYPE html><html><body>Unauthorized</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API rechazó las credenciales.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "401 con Message HTML: el texto por omisión del 401",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"<html><body>Authorization has been denied.</body></html>\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API rechazó las credenciales.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "código en cabecera con mensaje HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "SII_ERROR_CXN"
+          },
+          "cuerpo": "SII_ERROR_CXN:<html><body>Error</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "SII_ERROR_CXN",
+        "subcodigo": null,
+        "mensaje": "El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-SII_ERROR_CXN"
+      }
+    },
+    {
+      "nombre": "código en cabecera y una página HTML sin el código",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "UKN"
+          },
+          "cuerpo": "<!DOCTYPE html><html><body>Error</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "UKN",
+        "subcodigo": null,
+        "mensaje": "El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-UKN"
+      }
+    },
+    {
+      "nombre": "código y subcódigo en el cuerpo con mensaje HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "CERT_ERROR:CERT_REVOCADO:<body>Revocado</body>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "CERT_ERROR",
+        "subcodigo": "CERT_REVOCADO",
+        "mensaje": "El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_ERROR"
+      }
+    },
+    {
+      "nombre": "error del framework con Message HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"<html><body>Not Found</body></html>\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "página HTML sin código: intermediario",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 403,
+          "cabeceras": {
+            "Content-Type": "text/html"
+          },
+          "cuerpo": "<html><head><title>403 Forbidden</title></head><body>Request blocked.</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 403,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con una página HTML: no es éxito",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "text/html"
+          },
+          "cuerpo": "<!DOCTYPE html><html><head><title>Aviso</title></head><body>Servicio no disponible</body></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con un JSON cortado",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"rut\":\"11111111-1\",\"estado\":"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: <header> no es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "<header>Aviso</header>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "<header>Aviso</header>",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: <bodyguard> no es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "<bodyguard>Aviso</bodyguard>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "<bodyguard>Aviso</bodyguard>",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: <html cortado al final es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "Respuesta del proxy: <html"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: <HTML> en mayúsculas es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "<HTML><BODY>Forbidden</BODY></HTML>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: BOM antes de <!doctype es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "﻿<!doctype html><title>Bloqueado</title>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: U+00A0 antes de <!doctype es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": " <!DOCTYPE html><title>Bloqueado</title>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: U+2003 antes de <html> es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": " <html><title>Bloqueado</title></html>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "borde: U+2003 antes de <head> no es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": " <head><title>x</title></head>"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": " <head><title>x</title></head>",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
     }
   ]
 }
