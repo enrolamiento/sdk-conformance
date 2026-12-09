@@ -16,7 +16,7 @@ jobs:
         with:
           # Con las etiquetas: scripts/vectors-anteriores.test.mjs compara cada caso de vectors-v1 y vectors-v2.
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
