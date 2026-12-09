@@ -30,13 +30,13 @@ del repositorio es para quien escribe o mantiene un SDK.
 
    ```sh
    git submodule add https://github.com/enrolamiento/sdk-conformance conformance
-   git -C conformance checkout vectors-v2
+   git -C conformance checkout vectors-v3
    ```
 
    o descargándolos en la CI:
 
    ```sh
-   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v2.tar.gz | tar -xz
+   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v3.tar.gz | tar -xz
    ```
 
 2. Escriba en las pruebas del SDK un ejecutor que lea cada `vectors/*.json` y corra cada caso como se explica abajo.
@@ -435,6 +435,7 @@ Las publicadas:
 | `catalog-v1` | El catálogo con `formato` 1. |
 | `vectors-v2` | Generados con Node 0.7.0. Agrega los casos de la [decisión 5](GUIDELINES.md#5-errores): un 2xx que no es JSON es un error y nunca se reintenta, y el HTML nunca queda en `mensaje`. Ningún caso de `vectors-v1` cambia. |
 | `catalog-v1.1` | `tipo` en cada enum, y errores para lo que el catálogo perdería en silencio. Con el contrato 1.19.0, el catálogo es el de `catalog-v1` más `tipo`. |
+| `vectors-v3` | Generados con Node 0.8.0. Agrega las reglas U1 a U5 de [«Unicode mal formado»](GUIDELINES.md#unicode-mal-formado): un U+FFFD por subparte maximal de UTF-8 inválido, un surrogate escapado sin pareja leído como U+FFFD, `NaN` que no es JSON y la clave repetida en la que gana la última. Trae el formato 2 de `errores.json` y `reintentos.json` (`cuerpoBase64`, `datos`), los esquemas de `vectors/schema/` y el corpus `vectors/utf8-corpus.json`. Ningún caso de `vectors-v2` cambia. |
 
 ## Compatibilidad
 
@@ -444,10 +445,12 @@ Qué etiquetas pasa cada SDK publicado, en su CI. Se actualiza con cada publicac
 |---|---|---|---|
 | Node | 0.6.1 | `vectors-v1` | — |
 | Node | 0.7.0 | `vectors-v2` | — |
+| Node | 0.8.0 | `vectors-v3` | — |
 | .NET | 0.1.0 | `vectors-v1` | — |
 | .NET | 0.1.1 | `vectors-v2` | — |
 | PHP | 0.1.0 | `vectors-v1` | `catalog-v1` |
 | PHP | 0.1.1 | `vectors-v2` | `catalog-v1.1` |
+| PHP | 0.1.2 | `vectors-v2` | `catalog-v1.1` |
 
 El SDK de Node es la referencia: genera los vectores, y no usa el catálogo. .NET genera su código desde el contrato.
 
