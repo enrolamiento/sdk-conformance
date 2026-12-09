@@ -13,13 +13,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Con las etiquetas: scripts/vectors-anteriores.test.mjs compara cada caso de vectors-v1 y vectors-v2.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      # Node 22 no recorre un directorio pasado a --test: se le da el patrón de los archivos de prueba.
+      # Node 22 no recorre un directorio pasado a --test: se le da el patrón de los archivos de prueba. Corre, entre
+      # otras: los vectores contra el SDK, los JSON Schema de vectors/schema (Ajv), el corpus de UTF-8 contra
+      # TextDecoder y que ningún caso de vectors-v1 ni de vectors-v2 cambió.
       - run: node --test "scripts/*.test.mjs"
+
+  oraculo:
+    name: Oráculo de UTF-8 (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # La mínima que admite el script y una reciente: el corpus tiene que salir igual en las dos.
+        python: ['3.10', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # Regenera vectors/utf8-corpus.json y falla si difiere del guardado.
+      - run: python3 -I scripts/utf8_oracle.py --check
 
   snippets:
     name: Snippets de webhooks (${{ matrix.lenguaje }})

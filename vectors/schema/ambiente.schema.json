@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vectores de ambiente (decisión 2)",
+  "description": "vectors/ambiente.json. Un harness rechaza una `version` que no conoce y toda clave desconocida en un caso; este esquema hace lo mismo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "casos"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "casos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/caso"
+      }
+    }
+  },
+  "$defs": {
+    "caso": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "entrada",
+        "esperado"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entrada": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operacion",
+            "metodo",
+            "params",
+            "ambienteDelCliente"
+          ],
+          "properties": {
+            "operacion": {
+              "type": "string"
+            },
+            "metodo": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object",
+              "description": "Los parámetros de la llamada, con los nombres del contrato: datos, no se limitan sus claves."
+            },
+            "ambienteDelCliente": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "esperado": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "envia",
+                "metodoHttp",
+                "ruta",
+                "query",
+                "cuerpo"
+              ],
+              "properties": {
+                "envia": {
+                  "const": true
+                },
+                "metodoHttp": {
+                  "enum": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE"
+                  ]
+                },
+                "ruta": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "cuerpo": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "cabeceras": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "envia",
+                "error"
+              ],
+              "properties": {
+                "envia": {
+                  "const": false
+                },
+                "error": {
+                  "type": "string"
+                },
+                "sugerencia": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -156,14 +156,74 @@ SDK que la devuelve como éxito le entrega a quien integra basura donde esperaba
   - el cuerpo completo, sin recortar, se conserva en el error, como en todo `ErrorDeApi`.
 
   U+00A0 seguido de `{}` es entonces un 2xx que no es JSON: es lo que hace cualquier parser de JSON.
-- **El cuerpo se lee como UTF-8**, y un byte que no es UTF-8 válido se lee como U+FFFD, como ya lo hace el
-  clasificador de errores con el cuerpo de un error. Un documento de hasta 64 niveles de anidación se lee en todo SDK;
-  uno más profundo queda fuera del contrato.
+- **El cuerpo se decodifica con U1 y se lee en el orden de U2** ([abajo](#unicode-mal-formado)): siempre como UTF-8,
+  con un U+FFFD por cada subparte maximal inválida; después se quita un solo BOM inicial, y recién entonces se decide
+  entre «sin datos», JSON y «2xx no JSON». Un documento de hasta 64 niveles de anidación se lee en todo SDK; uno más
+  profundo queda fuera del contrato.
 - **Un valor JSON escalar es éxito**, no error: `"texto"`, `true`, `42` y `null` son valores JSON completos. Hay
   operaciones que responden un texto, un booleano o un entero.
 - **Nunca se reintenta**, en ninguna operación, diga lo que diga la
   [decisión 4](#4-reintentos-solo-según-el-contrato): el status fue de éxito y la operación pudo realizarse.
   `caf_v1_descargar` pudo timbrar folios. El SDK envía un solo pedido y lanza el error.
+
+### Unicode mal formado
+
+Una respuesta puede traer bytes que no son UTF-8, o un escape `\uD800`–`\uDFFF` sin pareja. Todo SDK los lee igual, y
+ninguno deja bytes inválidos en `mensaje`. Son cinco reglas.
+
+- **U1. Decodificación.** El cuerpo se lee como UTF-8 una sola vez, al llegar, sea un 2xx o un error. Cada subparte
+  maximal inválida se lee como un U+FFFD (Unicode, capítulo 3, «U+FFFD Substitution of Maximal Subparts», tabla 3-7).
+  Es lo que hacen `TextDecoder`, el `UTF8Encoding` de .NET (Core) y `bytes.decode('utf-8', 'replace')` de Python.
+  Donde la plataforma no lo garantiza, el SDK trae su propio decodificador: PHP, y .NET para `netstandard2.0` sobre
+  .NET Framework. El `charset` del `Content-Type` se ignora: siempre UTF-8.
+
+  | Bytes | Texto |
+  |---|---|
+  | `61 F1 80 80 E1 80 C2 62 80 63 80 BF 64` (la tabla 3-8 de Unicode) | `a`, tres U+FFFD, `b`, uno, `c`, dos, `d` |
+  | `E2 82` (un `€` cortado) | un solo U+FFFD |
+  | `C0 AF` (una `/` sobrelarga) | dos U+FFFD |
+  | `ED A0 80` (un surrogate codificado) | tres U+FFFD |
+  | `E9`, con `charset=iso-8859-1` | un U+FFFD, no `é` |
+
+- **U2. El orden en un 2xx.**
+  1. Decodificar (U1).
+  2. Quitar un solo U+FEFF inicial.
+  3. Si queda vacío o con solo blanco de JSON, es «sin datos».
+  4. Si no, leer el JSON (U3 y U5). Si no es un valor JSON completo, es «2xx no JSON».
+
+  Un BOM cortado (`EF BB`) es un U+FFFD, así que `EF BB 7B 7D` no es JSON. Dos BOM tampoco: el segundo queda, y
+  U+FEFF no es blanco de JSON. Un byte inválido dentro de un texto del JSON es un U+FFFD en ese texto, y la respuesta
+  es éxito; fuera de un texto, el cuerpo no es JSON.
+
+- **U3. Surrogates escapados.** En un texto o una clave del JSON, cada `\uD800`–`\uDFFF` sin pareja se lee como un
+  U+FFFD. Un par alto y bajo (`\uD83D\uDE00`) es su carácter. `"\\ud800"` (la barra escapada) es el texto literal
+  `\ud800` y no cambia. Vale en el JSON de un 2xx y en la lectura del `Message` del framework. Nunca convierte un
+  éxito en error ni cambia la familia del error. Sus vectores se fijan en `vectors-v3`, generados con el SDK de Node
+  que la cumple.
+
+- **U4. Clasificación.** La clasificación y la detección de HTML trabajan sobre el texto de U1: `mensaje`, `codigo`,
+  `subcodigo` y `Message` nunca traen bytes inválidos. `A0 <head>` (un `A0` suelto) es U+FFFD seguido de `<head>`, y
+  no es HTML: U+FFFD no es blanco. Con `C2 A0` (U+00A0, que sí es blanco) es HTML. `A0 <html>` también lo es, por la
+  condición 2 ([abajo](#html)). El cuerpo del error es el texto de U1, salvo en PHP: ahí guarda los bytes tal como
+  llegaron, porque un texto de PHP son bytes. Por eso los vectores no comparan el cuerpo del error.
+
+- **U5. Lo que no es JSON en ningún SDK.** `NaN`, `Infinity` y `-Infinity`, solos o dentro de un valor, aunque el
+  parser del lenguaje los acepte. Con una clave repetida gana la última, entera: `{"a":{"b":1},"a":{"c":2}}` es
+  `{"a":{"c":2}}`. Python decodifica con U1 antes de `json.loads`: nunca le pasa bytes, porque `json.loads` detecta
+  UTF-16 por su cuenta. Y rechaza las constantes con `parse_constant`.
+
+#### Divergencias resueltas
+
+Lo que hacían distinto los SDK publicados antes de estas reglas (Node 0.7.0, .NET 0.1.1 y PHP 0.1.1), y lo que vale
+ahora:
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| Un `\uD800` suelto en un 2xx | Node: éxito, con el surrogate crudo. .NET: `ErrorDeApi` con un texto propio, o éxito si la clave no se lee. PHP: «2xx no JSON». | Éxito, con un U+FFFD (U3). |
+| UTF-8 inválido | Node y .NET (Core): un U+FFFD por subparte maximal. PHP: uno por byte. | Uno por subparte maximal (U1). |
+| Bytes inválidos en un error | PHP: los bytes crudos en `mensaje`, y un U+FFFD por byte en el `Message` del framework. | Ni `mensaje` ni `Message` traen bytes inválidos (U4), y van con un U+FFFD por subparte maximal (U1). |
+| `NaN`, `Infinity` | Sin regla escrita. `json.loads` de Python los acepta. | No son JSON: «2xx no JSON» (U5). |
+| Clave repetida | Sin regla escrita: decidía el parser de cada lenguaje. | Gana la última (U5). |
 
 ### HTML
 
@@ -232,8 +292,10 @@ en .NET).
   La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.
   ```
 
-Vectores: [`vectors/errores.json`](vectors/errores.json). Los casos de las dos reglas de arriba, el 2xx que no es JSON
-y el HTML, están en la etiqueta `vectors-v2`; `vectors-v1` no los tiene.
+Vectores: [`vectors/errores.json`](vectors/errores.json) y, para los 2xx que son éxito,
+[`vectors/reintentos.json`](vectors/reintentos.json). Los casos del 2xx que no es JSON y del HTML están desde la
+etiqueta `vectors-v2`; `vectors-v1` no los tiene. Los de Unicode mal formado llegan con `vectors-v3`, junto al corpus
+de U1, [`vectors/utf8-corpus.json`](vectors/utf8-corpus.json).
 
 ## 6. Mensajes
 
@@ -301,6 +363,16 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
 ## 12. Conformidad
 
 - Cada SDK corre **todos los `vectors/*.json`** de este repositorio en su CI, **fijado a una etiqueta**
-  (`vectors-v1`), nunca a `main`.
+  (`vectors-v2`), nunca a `main`.
 - Subir de etiqueta es un cambio del SDK como cualquier otro, con su entrada en el CHANGELOG.
-- Cómo se lee cada archivo de vectores está en el [README](README.md#cómo-se-leen-los-vectores).
+- Cómo se lee cada archivo de vectores está en el [README](README.md#cómo-se-leen-los-vectores). Cada archivo trae su
+  `version` de formato. `errores.json` y `reintentos.json` están en el **formato 2**: un caso puede traer el cuerpo
+  como bytes exactos (`cuerpoBase64`), y `reintentos.json` puede traer los datos devueltos (`esperado.datos`).
+- **El ejecutor de un SDK rechaza una `version` que no conoce y cualquier clave que no conoce en un caso**, en vez de
+  ignorarlas. Un ejecutor del formato 1 que ignorara `cuerpoBase64` correría el caso con el cuerpo vacío, y podría
+  pasar en verde sin probar nada. [`vectors/schema/`](vectors/schema/) trae el JSON Schema de cada archivo, con las
+  mismas reglas.
+- **El corpus de UTF-8** ([`vectors/utf8-corpus.json`](vectors/utf8-corpus.json), desde `vectors-v3`): 5000 cuerpos
+  y el texto que da U1 para cada uno. El decodificador del SDK tiene que dar lo mismo en todos. Lo genera un oráculo
+  independiente del SDK de Node ([`scripts/utf8_oracle.py`](scripts/utf8_oracle.py)), y la CI de este repositorio
+  lo compara con `TextDecoder`.

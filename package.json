@@ -11,9 +11,11 @@
   "scripts": {
     "generate": "node scripts/generate-vectors.mjs",
     "check": "node scripts/generate-vectors.mjs --check",
+    "corpus": "python3 scripts/utf8_oracle.py",
     "test": "node --test \"scripts/*.test.mjs\""
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "enrolamiento": "0.7.0"
   }
 }

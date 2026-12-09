@@ -24,13 +24,58 @@ const CERTIFICADO = { Data: 'cGZ4LWRlLXBydWViYQ==', Contrasenna: 'clave-de-prueb
 /** El tiempo de espera de cada intento del SDK por omisión: el único temporizador que no se acorta al generar. */
 const TIMEOUT_DEL_INTENTO_MS = 65000;
 
+/** La versión del formato de cada archivo (README, «Cómo se leen los vectores»). */
+export const VERSIONES = {
+  'webhooks.json': 1,
+  'ambiente.json': 1,
+  'parametros.json': 1,
+  'errores.json': 2,
+  'reintentos.json': 2,
+};
+
+/**
+ * Falla si una definición de caso trae una clave que el generador no conoce: una errata (`cuerpoBase46`) no puede
+ * perderse en silencio y dejar un caso con el cuerpo vacío.
+ */
+export function comprobarClaves(contexto, objeto, permitidas) {
+  const desconocidas = Object.keys(objeto).filter((clave) => !permitidas.includes(clave));
+  if (desconocidas.length > 0) throw new Error(`${contexto}: claves desconocidas: ${desconocidas.join(', ')}`);
+}
+
+const CLAVES_DE_RESPUESTA = ['status', 'cabeceras', 'cuerpo', 'cuerpoBase64'];
+
+/**
+ * Comprueba una respuesta simulada de una definición: `{ red: true }`, o `status` con `cuerpo` (texto, que se envía
+ * en UTF-8) o `cuerpoBase64` (los bytes exactos, para lo que no es UTF-8 válido), nunca los dos.
+ */
+export function comprobarRespuesta(contexto, respuesta) {
+  if (respuesta.red !== undefined) {
+    comprobarClaves(contexto, respuesta, ['red']);
+    if (respuesta.red !== true) throw new Error(`${contexto}: red tiene que ser true`);
+    return;
+  }
+  comprobarClaves(contexto, respuesta, CLAVES_DE_RESPUESTA);
+  if (!Number.isInteger(respuesta.status)) throw new Error(`${contexto}: falta status`);
+  if ((respuesta.cuerpo === undefined) === (respuesta.cuerpoBase64 === undefined)) {
+    throw new Error(`${contexto}: una respuesta trae cuerpo o cuerpoBase64, uno de los dos`);
+  }
+  if (respuesta.cuerpoBase64 !== undefined && Buffer.from(respuesta.cuerpoBase64, 'base64').toString('base64') !== respuesta.cuerpoBase64) {
+    throw new Error(`${contexto}: cuerpoBase64 no es base64 canónico`);
+  }
+}
+
+/** El cuerpo que entrega el transporte simulado: los bytes de `cuerpoBase64` o el texto de `cuerpo`. */
+export function cuerpoSimulado(respuesta) {
+  return respuesta.cuerpoBase64 !== undefined ? Buffer.from(respuesta.cuerpoBase64, 'base64') : respuesta.cuerpo;
+}
+
 /** Los vectores como texto: JSON con dos espacios y salto de línea final. */
 export function serializar(vectores) {
   return `${JSON.stringify(vectores, null, 2)}\n`;
 }
 
 /** Carga el SDK de Node de referencia: el punto de entrada público y el armado de métodos por operación. */
-async function cargarSdk() {
+export async function cargarSdk() {
   const raiz = resolve(process.env.ENROLAMIENTO_SDK || join(RAIZ, 'node_modules', 'enrolamiento'));
   const entrada = join(raiz, 'dist', 'index.js');
   if (!existsSync(entrada)) {
@@ -111,23 +156,24 @@ async function ejecutar(contexto, { operacion, params, ambienteDelCliente = null
       throw new Error('secuencia de respuestas agotada');
     }
     if (respuesta.red) throw new TypeError('fetch failed');
-    return new Response(respuesta.cuerpo ?? '', { status: respuesta.status, headers: respuesta.cabeceras ?? {} });
+    return new Response(cuerpoSimulado(respuesta), { status: respuesta.status, headers: respuesta.cabeceras ?? {} });
   };
   const opciones = { usuario: USUARIO, apikey: APIKEY, fetch: fetchSimulado, ...opcionesDelCliente };
   if (ambienteDelCliente !== null) opciones.ambiente = ambienteDelCliente;
   const cliente = new sdk.Enrolamiento(opciones);
   const metodo = ruta.split('.').reduce((objeto, nombre) => objeto[nombre], cliente);
   let error = null;
+  let resultado;
   await conEsperasInstantaneas(async () => {
     try {
-      await metodo(params);
+      resultado = await metodo(params);
     } catch (e) {
       error = e;
     }
   });
   if (agotada) throw new Error(`${operacion}: el SDK pidió más respuestas que las simuladas`);
   if (error !== null && !(error instanceof sdk.EnrolamientoError)) throw error;
-  return { pedidos, error, metodo: ruta };
+  return { pedidos, error, resultado, metodo: ruta };
 }
 
 /** Decisión 6: un mensaje de error no repite el valor de un parámetro de texto. */
@@ -163,7 +209,9 @@ const RESPUESTA_OK = { status: 200, cabeceras: { 'Content-Type': 'application/js
 /** Casos de envío: ¿el SDK llama a la API con estos parámetros? Si llama, qué envía; si no, qué lanza. */
 async function casosDeEnvio(contexto, definiciones) {
   const casos = [];
-  for (const { nombre, operacion, params, ambienteDelCliente = null } of definiciones) {
+  for (const definicion of definiciones) {
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'operacion', 'params', 'ambienteDelCliente']);
+    const { nombre, operacion, params, ambienteDelCliente = null } = definicion;
     const { pedidos, error, metodo } = await ejecutar(contexto, { operacion, params, ambienteDelCliente, respuestas: [RESPUESTA_OK] });
     const entrada = { operacion, metodo, params, ambienteDelCliente };
     let esperado;
@@ -286,6 +334,19 @@ const ERROR_SIN_REINTENTO = { maxReintentos: 0 };
 const CONTENT_HTML = { 'Content-Type': 'text/html' };
 const CONTENT_JSON = { 'Content-Type': 'application/json' };
 
+/** Bytes en hexadecimal (`'E2 82'`). */
+const hex = (texto) => Buffer.from(texto.replace(/ /g, ''), 'hex');
+/** Una respuesta con un cuerpo de bytes exactos (`cuerpoBase64`): textos, que van en UTF-8, y bytes, en ese orden. */
+const conBytes = (status, cabeceras, ...partes) => ({
+  status,
+  cabeceras,
+  cuerpoBase64: Buffer.concat(partes.map((parte) => (typeof parte === 'string' ? Buffer.from(parte, 'utf8') : parte))).toString('base64'),
+});
+const CONTENT_TEXTO_LATIN1 = { 'Content-Type': 'text/plain; charset=iso-8859-1' };
+const CONTENT_JSON_LATIN1 = { 'Content-Type': 'application/json; charset=iso-8859-1' };
+/** La tabla 3-8 de Unicode: da a, tres U+FFFD, b, uno, c, dos y d. */
+const TABLA_3_8 = hex('61 F1 80 80 E1 80 C2 62 80 63 80 BF 64');
+
 function definicionesDeErrores() {
   const r = (status, cabeceras, cuerpo) => ({ status, cabeceras, cuerpo });
   return [
@@ -361,14 +422,62 @@ function definicionesDeErrores() {
     },
     // U+00A0 no es blanco de JSON (GUIDELINES §5, «Un 2xx que no es JSON»): lo que sigue no es un JSON completo.
     { nombre: '200 con U+00A0 antes de {}: no es JSON', respuesta: r(200, CONTENT_JSON, '\u00A0{}') },
+    // Desde vectors-v3 (GUIDELINES §5, U1 a U5): Unicode mal formado. Un 500 sin código deja en `mensaje` el cuerpo
+    // decodificado (U1), con un U+FFFD por subparte maximal; un 2xx con bytes inválidos fuera de un texto no es JSON.
+    // El esperado no trae el cuerpo del error (U4).
+    { nombre: 'UTF-8 válido: el mensaje no cambia', respuesta: r(500, {}, 'Compañía Ñandú — 20 € 😀') },
+    { nombre: 'subparte maximal: la tabla 3-8 de Unicode', respuesta: conBytes(500, {}, TABLA_3_8) },
+    { nombre: 'subparte maximal: 80 suelto es un U+FFFD', respuesta: conBytes(500, {}, 'X', hex('80'), 'Y') },
+    { nombre: 'subparte maximal: FF es un U+FFFD', respuesta: conBytes(500, {}, 'X', hex('FF'), 'Y') },
+    { nombre: 'subparte maximal: C0 AF (sobrelarga) son dos U+FFFD', respuesta: conBytes(500, {}, 'X', hex('C0 AF'), 'Y') },
+    { nombre: 'subparte maximal: E0 80 80 (sobrelarga) son tres U+FFFD', respuesta: conBytes(500, {}, 'X', hex('E0 80 80'), 'Y') },
+    { nombre: 'subparte maximal: ED A0 80 (surrogate codificado) son tres U+FFFD', respuesta: conBytes(500, {}, 'X', hex('ED A0 80'), 'Y') },
+    { nombre: 'subparte maximal: F4 90 80 80 (mayor que U+10FFFF) son cuatro U+FFFD', respuesta: conBytes(500, {}, 'X', hex('F4 90 80 80'), 'Y') },
+    { nombre: 'subparte maximal: E2 82 (€ cortado) es un U+FFFD', respuesta: conBytes(500, {}, 'X', hex('E2 82'), 'Y') },
+    { nombre: 'subparte maximal: F0 9F 98 (😀 cortado) es un U+FFFD', respuesta: conBytes(500, {}, 'X', hex('F0 9F 98'), 'Y') },
+    { nombre: 'subparte maximal: E2 82 41 es un U+FFFD y la A', respuesta: conBytes(500, {}, 'X', hex('E2 82 41'), 'Y') },
+    // Dónde aparece el byte inválido.
+    { nombre: 'UTF-8 inválido al comienzo de un error sin código', respuesta: conBytes(500, {}, hex('80'), 'Ocurrió un error.') },
+    { nombre: 'UTF-8 inválido al final de un error sin código', respuesta: conBytes(500, {}, 'Ocurrió un error.', hex('C2')) },
+    { nombre: 'UTF-8 inválido tras CODIGO:', respuesta: conBytes(400, {}, 'CERT_EN_PROCESO:X', hex('E2 82'), 'Y') },
+    { nombre: 'UTF-8 inválido tras SUBCODIGO:', respuesta: conBytes(500, {}, 'CERT_ERROR:CERT_REVOCADO:X', hex('80'), 'Y') },
+    { nombre: 'UTF-8 inválido con el código en la cabecera', respuesta: conBytes(500, { 'X-Codigo-Error': 'UKN' }, 'X', hex('80'), 'Y') },
+    { nombre: 'UTF-8 inválido en el Message del framework', respuesta: conBytes(500, CONTENT_JSON, '{"Message":"X', hex('E2 82'), 'Y"}') },
+    {
+      nombre: 'UTF-8 inválido fuera de un texto en un JSON con Message: no es del framework',
+      respuesta: conBytes(500, CONTENT_JSON, '{"Message":"x"}', hex('80')),
+    },
+    { nombre: '401 con UTF-8 inválido en el cuerpo', respuesta: conBytes(401, {}, 'X', hex('80'), 'Y') },
+    { nombre: '200 con UTF-8 inválido fuera de un texto: no es JSON', respuesta: conBytes(200, CONTENT_JSON, '{"a":1', hex('80'), '}') },
+    { nombre: '200 que empieza con un byte inválido: no es JSON', respuesta: conBytes(200, CONTENT_JSON, hex('80'), '{}') },
+    { nombre: '200 que termina con un byte inválido: no es JSON', respuesta: conBytes(200, CONTENT_JSON, '{}', hex('C2')) },
+    // BOM (U2): se quita uno solo, al comienzo; un BOM cortado es un U+FFFD.
+    { nombre: '200 con un BOM cortado (EF BB) antes de {}: no es JSON', respuesta: conBytes(200, CONTENT_JSON, hex('EF BB'), '{}') },
+    { nombre: '200 con blanco antes del BOM: no es JSON', respuesta: conBytes(200, CONTENT_JSON, ' ', hex('EF BB BF'), '{}') },
+    { nombre: '200 con dos BOM: no es JSON', respuesta: conBytes(200, CONTENT_JSON, hex('EF BB BF EF BB BF'), '{}') },
+    // HTML (U4): la detección lee el texto decodificado. U+FFFD no es blanco; U+00A0 sí.
+    { nombre: 'HTML: A0 suelto antes de <head> no es HTML', respuesta: conBytes(500, {}, hex('A0'), '<head><title>x</title></head>') },
+    { nombre: 'HTML: C2 A0 antes de <head> es HTML', respuesta: conBytes(500, {}, hex('C2 A0'), '<head><title>x</title></head>') },
+    { nombre: 'HTML: A0 suelto antes de <html> es HTML', respuesta: conBytes(500, {}, hex('A0'), '<html><body>x</body></html>') },
+    // El charset del Content-Type se ignora (U1): siempre UTF-8.
+    { nombre: 'charset latin1 se ignora: E9 es un U+FFFD', respuesta: conBytes(500, CONTENT_TEXTO_LATIN1, 'Caf', hex('E9'), ' cerrado.') },
+    // U5: NaN e Infinity no son JSON en ningún SDK.
+    { nombre: '200 con NaN: no es JSON', respuesta: r(200, CONTENT_JSON, 'NaN') },
+    { nombre: '200 con Infinity: no es JSON', respuesta: r(200, CONTENT_JSON, 'Infinity') },
+    { nombre: '200 con -Infinity: no es JSON', respuesta: r(200, CONTENT_JSON, '-Infinity') },
+    { nombre: '200 con NaN dentro de un objeto: no es JSON', respuesta: r(200, CONTENT_JSON, '{"a":NaN}') },
   ];
 }
 
-async function casosDeErrores(contexto) {
+/** Los casos de errores.json, de las definiciones dadas o de las del generador. */
+export async function casosDeErrores(contexto, definiciones = definicionesDeErrores()) {
   const casos = [];
   const operacion = 'certificaciones_v1_consultar';
   const params = { rut: RUT };
-  for (const { nombre, respuesta } of definicionesDeErrores()) {
+  for (const definicion of definiciones) {
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'respuesta']);
+    const { nombre, respuesta } = definicion;
+    comprobarRespuesta(nombre, respuesta);
     const { error, metodo } = await ejecutar(contexto, { operacion, params, opcionesDelCliente: ERROR_SIN_REINTENTO, respuestas: [respuesta] });
     if (!(error instanceof contexto.sdk.ErrorDeApi)) throw new Error(`${nombre}: no lanzó ErrorDeApi`);
     casos.push({
@@ -400,6 +509,7 @@ function definicionesDeReintentos() {
   const anular = { operacion: 'caf_v1_anular', params: { ...CAF, inicio: 1, fin: 10, ambiente: 0 } };
   const html200 = { status: 200, cabeceras: CONTENT_HTML, cuerpo: '<html><body>Aviso</body></html>' };
   const json200 = (cuerpo) => ({ status: 200, cabeceras: CONTENT_JSON, cuerpo });
+  const json200Bytes = (...partes) => conBytes(200, CONTENT_JSON, ...partes);
   return [
     { nombre: 'idempotente: red caída y luego 200', ...consultar, respuestas: [red, ok] },
     { nombre: 'idempotente: red caída tres veces agota los reintentos', ...consultar, respuestas: [red, red, red] },
@@ -489,18 +599,81 @@ function definicionesDeReintentos() {
     { nombre: '200 con solo blancos es «sin datos»', ...consultar, respuestas: [json200('  \n')] },
     { nombre: '200 con solo un BOM es «sin datos»', ...consultar, respuestas: [json200('\uFEFF')] },
     { nombre: '200 con un BOM y blancos es «sin datos»', ...consultar, respuestas: [json200('\uFEFF  \n')] },
+    // Desde vectors-v3 (GUIDELINES §5, U1, U2 y U5): con `datos`, el valor que devuelve la llamada.
+    { nombre: '200 con UTF-8 válido: los datos no cambian', ...consultar, conDatos: true, respuestas: [json200('{"nombre":"Compañía Ñandú — 20 € 😀"}')] },
+    {
+      nombre: '200 con UTF-8 inválido en un texto: un U+FFFD en los datos',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200Bytes('{"Comentario":"X', hex('E2 82'), 'Y"}')],
+    },
+    { nombre: '200 con UTF-8 inválido en una clave: un U+FFFD en la clave', ...consultar, conDatos: true, respuestas: [json200Bytes('{"X', hex('80'), '":1}')] },
+    {
+      nombre: '200 con la tabla 3-8 de Unicode en un texto',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200Bytes('"', TABLA_3_8, '"')],
+    },
+    { nombre: '200 con BOM y JSON: el BOM no va en los datos', ...consultar, conDatos: true, respuestas: [json200Bytes(hex('EF BB BF'), '{"a":1}')] },
+    {
+      nombre: '200 con un BOM dentro de un texto: se conserva',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200Bytes('{"a":"x', hex('EF BB BF'), 'y"}')],
+    },
+    {
+      nombre: '200 con charset latin1: se lee como UTF-8',
+      ...consultar,
+      conDatos: true,
+      respuestas: [conBytes(200, CONTENT_JSON_LATIN1, '{"a":"Caf', hex('E9'), '"}')],
+    },
+    // Un 2xx con UTF-8 inválido en un texto es éxito: en caf_v1_descargar, un solo pedido y los datos con U+FFFD.
+    {
+      nombre: 'caf_v1_descargar: 200 con UTF-8 inválido en un texto es éxito, un solo pedido',
+      ...descargar,
+      conDatos: true,
+      respuestas: [json200Bytes('{"Comentario":"X', hex('E2 82'), 'Y"}'), ok],
+    },
+    {
+      nombre: 'caf_v1_descargar: 200 con un byte inválido fuera de un texto no es JSON, un solo pedido',
+      ...descargar,
+      respuestas: [json200Bytes(hex('80'), '{}'), ok],
+    },
+    {
+      nombre: 'código automático con UTF-8 inválido en el mensaje se reintenta igual',
+      ...listar,
+      respuestas: [conBytes(500, { 'X-Codigo-Error': 'SII_ERROR_CXN', 'Retry-After': '0' }, 'SII_ERROR_CXN:X', hex('80'), 'Y'), ok],
+    },
+    // U5: con una clave repetida gana la última, entera: no se mezclan los objetos.
+    { nombre: '200 con una clave repetida: gana la última', ...consultar, conDatos: true, respuestas: [json200('{"a":1,"a":2}')] },
+    {
+      nombre: '200 con un objeto repetido: gana el último entero',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200('{"a":{"b":1},"a":{"c":2}}')],
+    },
   ];
 }
 
-async function casosDeReintentos(contexto) {
+/** Los casos de reintentos.json, de las definiciones dadas o de las del generador. */
+export async function casosDeReintentos(contexto, definiciones = definicionesDeReintentos()) {
   const casos = [];
-  for (const { nombre, operacion, params, opcionesDelCliente, respuestas } of definicionesDeReintentos()) {
-    const { pedidos, error, metodo } = await ejecutar(contexto, { operacion, params, opcionesDelCliente, respuestas });
+  for (const definicion of definiciones) {
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'operacion', 'params', 'opcionesDelCliente', 'respuestas', 'conDatos']);
+    const { nombre, operacion, params, opcionesDelCliente, respuestas, conDatos = false } = definicion;
+    for (const respuesta of respuestas) comprobarRespuesta(nombre, respuesta);
+    const { pedidos, error, resultado, metodo } = await ejecutar(contexto, { operacion, params, opcionesDelCliente, respuestas });
     const entrada = { operacion, metodo, params };
     if (opcionesDelCliente !== undefined) entrada.opcionesDelCliente = opcionesDelCliente;
     entrada.respuestas = respuestas;
     const esperado = { intentos: pedidos.length };
     if (error !== null) esperado.lanza = error.name;
+    // `datos` (formato 2): el valor JSON que devolvió la llamada. Solo en los casos que lo piden, para que los de
+    // vectors-v2 no cambien; un caso que lo pide tiene que terminar bien y con datos.
+    if (conDatos) {
+      if (error !== null || resultado === undefined) throw new Error(`${nombre}: pide datos, pero la llamada no los devolvió`);
+      esperado.datos = resultado;
+    }
     casos.push({ nombre, entrada, esperado });
   }
   return casos;
@@ -573,7 +746,9 @@ async function casosDeWebhooks({ sdk }) {
     { nombre: 'firmado pero no es un evento', cuerpo: '[1,2,3]', cabeceras: firmadas('[1,2,3]') },
   ];
 
-  return definiciones.map(({ nombre, cuerpo, cabeceras, toleranciaMs }) => {
+  return definiciones.map((definicion) => {
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'cuerpo', 'cabeceras', 'toleranciaMs']);
+    const { nombre, cuerpo, cabeceras, toleranciaMs } = definicion;
     const entrada = { cuerpoBase64: base64(cuerpo), cabeceras, secreto: SECRETO, ahora: AHORA };
     if (toleranciaMs !== undefined) entrada.toleranciaMs = toleranciaMs;
     const opciones = { secreto: SECRETO, ahora: AHORA };
@@ -593,13 +768,13 @@ async function casosDeWebhooks({ sdk }) {
 /** Genera todos los vectores con el SDK de referencia: { 'webhooks.json': { version, casos }, … }. */
 export async function generarVectores() {
   const contexto = await cargarSdk();
-  const vectores = (casos) => ({ version: 1, casos });
+  const vectores = (archivo, casos) => ({ version: VERSIONES[archivo], casos });
   return {
-    'webhooks.json': vectores(await casosDeWebhooks(contexto)),
-    'ambiente.json': vectores(await casosDeEnvio(contexto, definicionesDeAmbiente())),
-    'parametros.json': vectores(await casosDeEnvio(contexto, definicionesDeParametros())),
-    'errores.json': vectores(await casosDeErrores(contexto)),
-    'reintentos.json': vectores(await casosDeReintentos(contexto)),
+    'webhooks.json': vectores('webhooks.json', await casosDeWebhooks(contexto)),
+    'ambiente.json': vectores('ambiente.json', await casosDeEnvio(contexto, definicionesDeAmbiente())),
+    'parametros.json': vectores('parametros.json', await casosDeEnvio(contexto, definicionesDeParametros())),
+    'errores.json': vectores('errores.json', await casosDeErrores(contexto)),
+    'reintentos.json': vectores('reintentos.json', await casosDeReintentos(contexto)),
   };
 }
 

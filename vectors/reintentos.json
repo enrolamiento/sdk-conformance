@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "casos": [
     {
       "nombre": "idempotente: red caída y luego 200",
@@ -892,6 +892,337 @@
       },
       "esperado": {
         "intentos": 1
+      }
+    },
+    {
+      "nombre": "200 con UTF-8 válido: los datos no cambian",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"nombre\":\"Compañía Ñandú — 20 € 😀\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "nombre": "Compañía Ñandú — 20 € 😀"
+        }
+      }
+    },
+    {
+      "nombre": "200 con UTF-8 inválido en un texto: un U+FFFD en los datos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "eyJDb21lbnRhcmlvIjoiWOKCWSJ9"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "Comentario": "X�Y"
+        }
+      }
+    },
+    {
+      "nombre": "200 con UTF-8 inválido en una clave: un U+FFFD en la clave",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "eyJYgCI6MX0="
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "X�": 1
+        }
+      }
+    },
+    {
+      "nombre": "200 con la tabla 3-8 de Unicode en un texto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "ImHxgIDhgMJigGOAv2Qi"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": "a���b�c��d"
+      }
+    },
+    {
+      "nombre": "200 con BOM y JSON: el BOM no va en los datos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "77u/eyJhIjoxfQ=="
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "nombre": "200 con un BOM dentro de un texto: se conserva",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "eyJhIjoieO+7v3kifQ=="
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "x﻿y"
+        }
+      }
+    },
+    {
+      "nombre": "200 con charset latin1: se lee como UTF-8",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json; charset=iso-8859-1"
+            },
+            "cuerpoBase64": "eyJhIjoiQ2Fm6SJ9"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "Caf�"
+        }
+      }
+    },
+    {
+      "nombre": "caf_v1_descargar: 200 con UTF-8 inválido en un texto es éxito, un solo pedido",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "eyJDb21lbnRhcmlvIjoiWOKCWSJ9"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "Comentario": "X�Y"
+        }
+      }
+    },
+    {
+      "nombre": "caf_v1_descargar: 200 con un byte inválido fuera de un texto no es JSON, un solo pedido",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "gHt9"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "lanza": "ErrorDeApi"
+      }
+    },
+    {
+      "nombre": "código automático con UTF-8 inválido en el mensaje se reintenta igual",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 500,
+            "cabeceras": {
+              "X-Codigo-Error": "SII_ERROR_CXN",
+              "Retry-After": "0"
+            },
+            "cuerpoBase64": "U0lJX0VSUk9SX0NYTjpYgFk="
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 2
+      }
+    },
+    {
+      "nombre": "200 con una clave repetida: gana la última",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":1,\"a\":2}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": 2
+        }
+      }
+    },
+    {
+      "nombre": "200 con un objeto repetido: gana el último entero",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":{\"b\":1},\"a\":{\"c\":2}}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": {
+            "c": 2
+          }
+        }
       }
     }
   ]

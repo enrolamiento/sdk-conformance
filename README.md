@@ -6,9 +6,13 @@ diseño y los vectores de conformidad que cada SDK corre en su integración cont
 - [`GUIDELINES.md`](GUIDELINES.md): las doce decisiones que comparten todos los SDK (nombres, `ambiente`, claves
   desconocidas, reintentos, errores, mensajes, webhooks, credenciales, sandbox, publicación, versión del contrato y
   conformidad).
-- [`vectors/`](vectors/): casos de entrada y resultado esperado, en JSON, independientes del lenguaje.
+- [`vectors/`](vectors/): casos de entrada y resultado esperado, en JSON, independientes del lenguaje, y el JSON
+  Schema de cada archivo en [`vectors/schema/`](vectors/schema/).
 - [`scripts/generate-vectors.mjs`](scripts/generate-vectors.mjs): genera los vectores con el SDK de Node
   ([`enrolamiento`](https://www.npmjs.com/package/enrolamiento)), que es la referencia.
+- [`scripts/utf8_oracle.py`](scripts/utf8_oracle.py): el oráculo de UTF-8, que genera el corpus
+  [`vectors/utf8-corpus.json`](vectors/utf8-corpus.json) sin pasar por ningún SDK. Ver
+  [`utf8-corpus.json`](#utf8-corpusjson).
 - [`scripts/catalog.mjs`](scripts/catalog.mjs): escribe el catálogo neutro de las operaciones del contrato
   (`catalog.json`), del que generan su código los SDK que no son el de Node. Ver [El catálogo](#el-catálogo).
 - [`snippets/webhooks/`](snippets/webhooks/): `verificar` de los webhooks en PHP, Python y Java, sin dependencias,
@@ -43,8 +47,30 @@ Qué etiqueta elegir y qué pasa cada SDK publicado: [Versiones y etiquetas](#ve
 
 ## Cómo se leen los vectores
 
-Cada archivo es `{ "version": 1, "casos": [ { "nombre", "entrada", "esperado" } ] }`. `version` es la del formato
-del archivo; cambia solo si cambia la forma de los casos.
+Cada archivo es `{ "version": N, "casos": [ { "nombre", "entrada", "esperado" } ] }`, salvo el corpus de UTF-8, que
+tiene su propia forma ([`utf8-corpus.json`](#utf8-corpusjson)). `version` es la del formato del archivo; cambia solo
+si cambia la forma de los casos.
+
+| Archivo | `version` |
+|---|---|
+| `webhooks.json`, `ambiente.json`, `parametros.json` | 1 |
+| `errores.json`, `reintentos.json` | 2 (desde `vectors-v3`) |
+
+**El formato 2** agrega dos claves, y nada más cambia:
+
+- `cuerpoBase64`, en lugar de `cuerpo`, en una respuesta simulada (`respuesta` en `errores.json`, cada elemento de
+  `respuestas` en `reintentos.json`): los bytes exactos del cuerpo, en base64. Sirve para lo que no es UTF-8 válido,
+  que un texto JSON no puede llevar. Una respuesta trae `cuerpo` o `cuerpoBase64`, nunca las dos ni ninguna. `cuerpo`
+  es un texto: el transporte simulado lo entrega codificado en UTF-8.
+- `esperado.datos`, en `reintentos.json`: el valor JSON que devolvió la llamada, si terminó bien (ver abajo).
+
+**Su ejecutor rechaza lo que no conoce.** Antes de correr un archivo, el ejecutor de un SDK comprueba su `version`, y
+falla si no la conoce. Y en cada caso falla ante cualquier clave que no conoce, en `entrada`, en `esperado` y en cada
+respuesta simulada. Un ejecutor del formato 1 que ignorara `cuerpoBase64` correría el caso con el cuerpo vacío, y
+podría pasar en verde sin probar nada. [`vectors/schema/`](vectors/schema/) trae un JSON Schema (draft 2020-12) por
+archivo, con esas reglas (`additionalProperties: false` en todo objeto de un caso, salvo los que son datos:
+`params`, `cabeceras`, `evento`, `datos` y otros así); la CI de este repositorio valida cada archivo con él. Un SDK
+puede validar con el esquema o comprobar las claves por su cuenta.
 
 En todos los archivos:
 
@@ -88,12 +114,16 @@ En todos los archivos:
 
 ### `errores.json`
 
-- **Entrada**: `operacion`, `params` y `respuesta` (`status`, `cabeceras`, `cuerpo`).
+- **Entrada**: `operacion`, `params` y `respuesta` (`status`, `cabeceras`, y `cuerpo` o `cuerpoBase64`).
 - **Qué hacer**: el transporte simulado devuelve esa respuesta; llame con `maxReintentos: 0`.
 - **Esperado**:
   - `clase`: la clase del error;
   - `jerarquia`: sus clases de la propia a `EnrolamientoError`;
   - los campos `status`, `codigo`, `subcodigo`, `mensaje`, `reintentable`, `operacion` y `urlDeAyuda`.
+- **El cuerpo del error no se compara**, en ningún caso: `esperado` no lo trae. Con bytes que no son UTF-8 válido, el
+  cuerpo es el texto decodificado en todo SDK salvo PHP, que guarda los bytes tal como llegaron (regla U4 de la
+  [decisión 5](GUIDELINES.md#unicode-mal-formado)). `mensaje`, `codigo` y `subcodigo` sí se comparan siempre, con
+  sus U+FFFD.
 - **Un 2xx también es un caso de error** si su cuerpo no es JSON: el SDK lanza un `ErrorDeApi` de la clase base, con
   ese `status` (decisión 5 de la guía, desde `vectors-v2`). El ejecutor no puede suponer que `status` no es 2xx.
 
@@ -101,13 +131,31 @@ En todos los archivos:
 
 - **Entrada**: `operacion`, `params`, `opcionesDelCliente` (si viene) y `respuestas`, la secuencia que devuelve el
   transporte simulado, una por intento. `{ "red": true }` es una falla de red, sin respuesta; las demás traen
-  `status`, `cabeceras` y `cuerpo`. La secuencia puede traer más respuestas que las que el SDK pide: las que sobran
-  no se usan, y no es un error.
+  `status`, `cabeceras` (si vienen), y `cuerpo` o `cuerpoBase64`. La secuencia puede traer más respuestas que las que
+  el SDK pide: las que sobran no se usan, y no es un error.
 - **Esperado**:
   - `intentos`: cuántos pedidos hizo el SDK;
-  - `lanza`: la clase del error final; si no viene, la llamada terminó bien.
+  - `lanza`: la clase del error final; si no viene, la llamada terminó bien;
+  - `datos` (formato 2, solo en algunos casos que terminan bien): el valor que devolvió la llamada, comparado como
+    JSON: el orden de las claves no importa. Si no viene, los datos no se comparan. Puede traer U+FFFD y U+FEFF
+    escritos tal cual en el archivo.
 - **Esperas**: no son parte de lo esperado. Corra estos casos con el reloj o la espera del SDK sustituidos, para que
   no esperen de verdad. El generador lo hace en Node con las esperas en 0 y el azar fijo.
+
+### `utf8-corpus.json`
+
+El corpus de la regla U1 de la [decisión 5](GUIDELINES.md#unicode-mal-formado): `{ "version": 1, "semilla",
+"casos": [ { "id", "tipo", "bytesBase64", "esperado" } ] }`, con 5000 casos.
+
+- **`bytesBase64`**: de 1 a 16 bytes al azar (`tipo` `aleatorio`), un JSON válido con secuencias inválidas dentro de
+  sus textos (`json`), o un caso escrito a mano (`fijo`; el primero es la tabla 3-8 de Unicode).
+- **`esperado`**: los code points del texto, como números (`65533` es U+FFFD). Nunca trae un surrogate.
+- **Qué hacer**: decodifique los bytes con el decodificador del SDK (U1) y compare los code points del resultado.
+  Solo U1: el BOM del comienzo se conserva (quitarlo es U2), y los bytes no se leen como JSON.
+- **De dónde sale**: lo genera [`scripts/utf8_oracle.py`](scripts/utf8_oracle.py), con semilla fija y sin
+  dependencias (Python 3.10 o posterior). El esperado lo dan una máquina de estados escrita desde la tabla 3-7 de
+  Unicode y `bytes.decode('utf-8', 'replace')`, que tienen que coincidir. No usa el SDK de Node: la CI compara el
+  corpus con `TextDecoder` aparte.
 
 ## Regenerar los vectores
 
@@ -116,7 +164,22 @@ Los vectores se generan; no se editan a mano. Con Node 22.12 o posterior:
 ```sh
 npm ci --ignore-scripts
 npm run generate    # escribe vectors/*.json con el SDK de node_modules
-npm test            # comprueba que lo guardado es lo que genera el SDK
+npm test            # comprueba que lo guardado es lo que genera el SDK, los esquemas, el corpus y las etiquetas
+```
+
+`npm test` corre además:
+
+- la validación de cada archivo con su esquema de [`vectors/schema/`](vectors/schema/), con Ajv (fijado en
+  `package.json`);
+- el corpus de UTF-8 contra `TextDecoder` de Node;
+- que todo caso de `vectors-v1` y de `vectors-v2` sigue idéntico, con el mismo nombre (lee las etiquetas con
+  `git show`: el checkout necesita las etiquetas).
+
+El corpus no lo escribe el SDK de Node, sino el oráculo, con Python 3.10 o posterior:
+
+```sh
+python3 scripts/utf8_oracle.py           # escribe vectors/utf8-corpus.json
+python3 scripts/utf8_oracle.py --check   # falla si el guardado difiere
 ```
 
 Para generarlos con un checkout del SDK de Node (con `dist/` compilado) en vez del paquete instalado:

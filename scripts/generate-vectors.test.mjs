@@ -4,7 +4,18 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ARCHIVOS, generarVectores, serializar } from './generate-vectors.mjs';
+import {
+  ARCHIVOS,
+  VERSIONES,
+  cargarSdk,
+  casosDeErrores,
+  casosDeReintentos,
+  comprobarClaves,
+  comprobarRespuesta,
+  cuerpoSimulado,
+  generarVectores,
+  serializar,
+} from './generate-vectors.mjs';
 
 const RAIZ = new URL('../', import.meta.url);
 
@@ -21,11 +32,18 @@ test('los vectores generados con el SDK de Node coinciden con los guardados', as
   }
 });
 
-test('cada archivo de vectores tiene el formato { version: 1, casos: [{ nombre, entrada, esperado }] }', async () => {
+test('cada archivo de vectores tiene el formato { version, casos: [{ nombre, entrada, esperado }] }', async () => {
+  assert.deepEqual(VERSIONES, {
+    'webhooks.json': 1,
+    'ambiente.json': 1,
+    'parametros.json': 1,
+    'errores.json': 2,
+    'reintentos.json': 2,
+  });
   for (const archivo of ARCHIVOS) {
     const vectores = JSON.parse(await leerGuardado(archivo));
     assert.deepEqual(Object.keys(vectores), ['version', 'casos'], archivo);
-    assert.equal(vectores.version, 1, archivo);
+    assert.equal(vectores.version, VERSIONES[archivo], archivo);
     assert.ok(vectores.casos.length > 0, archivo);
     const nombres = new Set();
     for (const caso of vectores.casos) {
@@ -230,4 +248,173 @@ test('errores.json: la regla del 2xx va antes de clasificar, y U+00A0 no es blan
   const { entrada } = await casoDeErrores('200 HTML con X-Codigo-Error y X-Reintentable: la regla del 2xx va antes');
   assert.equal(entrada.respuesta.cabeceras['X-Codigo-Error'], 'SII_ERROR_CXN');
   assert.equal(entrada.respuesta.cabeceras['X-Reintentable'], 'si');
+});
+
+// Formato 2: cuerpoBase64, datos y las definiciones que el generador rechaza.
+
+test('el generador rechaza una clave desconocida en una definición de caso', async () => {
+  const contexto = await cargarSdk();
+  await assert.rejects(
+    casosDeErrores(contexto, [{ nombre: 'errata', respuesta: { status: 500, cuerpo: 'x' }, esperado: {} }]),
+    /errata: claves desconocidas: esperado/,
+  );
+  // Una errata en cuerpoBase64 no puede dejar una respuesta con el cuerpo vacío.
+  await assert.rejects(
+    casosDeErrores(contexto, [{ nombre: 'errata', respuesta: { status: 500, cuerpoBase46: 'gA==' } }]),
+    /errata: claves desconocidas: cuerpoBase46/,
+  );
+  await assert.rejects(
+    casosDeReintentos(contexto, [
+      { nombre: 'errata', operacion: 'certificaciones_v1_consultar', params: { rut: '11111111-1' }, respuestas: [], condatos: true },
+    ]),
+    /errata: claves desconocidas: condatos/,
+  );
+  await assert.rejects(
+    casosDeReintentos(contexto, [
+      {
+        nombre: 'errata',
+        operacion: 'certificaciones_v1_consultar',
+        params: { rut: '11111111-1' },
+        respuestas: [{ red: true, status: 200 }],
+      },
+    ]),
+    /errata: claves desconocidas: status/,
+  );
+  assert.throws(() => comprobarClaves('x', { a: 1, b: 2 }, ['a']), /x: claves desconocidas: b/);
+  assert.doesNotThrow(() => comprobarClaves('x', { a: 1 }, ['a', 'b']));
+});
+
+test('una respuesta trae cuerpo o cuerpoBase64, uno de los dos, y el base64 es canónico', () => {
+  assert.throws(() => comprobarRespuesta('x', { status: 200, cuerpo: '', cuerpoBase64: '' }), /uno de los dos/);
+  assert.throws(() => comprobarRespuesta('x', { status: 200 }), /uno de los dos/);
+  assert.throws(() => comprobarRespuesta('x', { status: 200, cuerpoBase64: 'gA' }), /no es base64 canónico/);
+  assert.throws(() => comprobarRespuesta('x', { status: 200, cuerpoBase64: 'g A==' }), /no es base64 canónico/);
+  assert.throws(() => comprobarRespuesta('x', { red: false }), /red tiene que ser true/);
+  assert.throws(() => comprobarRespuesta('x', { cuerpo: '' }), /falta status/);
+  assert.doesNotThrow(() => comprobarRespuesta('x', { status: 200, cuerpoBase64: 'gA==' }));
+  assert.doesNotThrow(() => comprobarRespuesta('x', { red: true }));
+});
+
+test('cuerpoBase64 llega al SDK como los bytes exactos, también los que no son UTF-8', () => {
+  const bytes = cuerpoSimulado({ status: 500, cuerpoBase64: Buffer.from([0x58, 0x80, 0xc2, 0xef, 0xbb]).toString('base64') });
+  assert.deepEqual([...bytes], [0x58, 0x80, 0xc2, 0xef, 0xbb]);
+  assert.equal(cuerpoSimulado({ status: 200, cuerpo: 'ñ' }), 'ñ');
+});
+
+test('ningún caso trae cuerpo y cuerpoBase64 a la vez, y ningún esperado de errores trae el cuerpo (U4)', async () => {
+  for (const archivo of ['errores.json', 'reintentos.json']) {
+    const { casos } = JSON.parse(await leerGuardado(archivo));
+    for (const caso of casos) {
+      const respuestas = caso.entrada.respuesta ? [caso.entrada.respuesta] : caso.entrada.respuestas;
+      for (const respuesta of respuestas) {
+        if (respuesta.red) continue;
+        assert.equal('cuerpo' in respuesta, !('cuerpoBase64' in respuesta), `${archivo}: ${caso.nombre}`);
+      }
+      assert.ok(!('cuerpo' in caso.esperado), `${archivo}: ${caso.nombre}`);
+    }
+  }
+});
+
+test('reintentos.json: datos solo en una llamada que terminó bien', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  const conDatos = casos.filter((c) => 'datos' in c.esperado);
+  assert.ok(conDatos.length >= 10, 'faltan casos con datos');
+  for (const caso of conDatos) assert.equal(caso.esperado.lanza, undefined, caso.nombre);
+});
+
+const U = '�';
+
+test('errores.json: la subparte maximal, un U+FFFD por cada una (U1)', async () => {
+  const esperados = {
+    'subparte maximal: la tabla 3-8 de Unicode': `a${U}${U}${U}b${U}c${U}${U}d`,
+    'subparte maximal: 80 suelto es un U+FFFD': `X${U}Y`,
+    'subparte maximal: FF es un U+FFFD': `X${U}Y`,
+    'subparte maximal: C0 AF (sobrelarga) son dos U+FFFD': `X${U}${U}Y`,
+    'subparte maximal: E0 80 80 (sobrelarga) son tres U+FFFD': `X${U}${U}${U}Y`,
+    'subparte maximal: ED A0 80 (surrogate codificado) son tres U+FFFD': `X${U}${U}${U}Y`,
+    'subparte maximal: F4 90 80 80 (mayor que U+10FFFF) son cuatro U+FFFD': `X${U}${U}${U}${U}Y`,
+    'subparte maximal: E2 82 (€ cortado) es un U+FFFD': `X${U}Y`,
+    'subparte maximal: F0 9F 98 (😀 cortado) es un U+FFFD': `X${U}Y`,
+    'subparte maximal: E2 82 41 es un U+FFFD y la A': `X${U}AY`,
+    'UTF-8 inválido al comienzo de un error sin código': `${U}Ocurrió un error.`,
+    'UTF-8 inválido al final de un error sin código': `Ocurrió un error.${U}`,
+    'charset latin1 se ignora: E9 es un U+FFFD': `Caf${U} cerrado.`,
+    'HTML: A0 suelto antes de <head> no es HTML': `${U}<head><title>x</title></head>`,
+  };
+  for (const [nombre, mensaje] of Object.entries(esperados)) {
+    const { entrada, esperado } = await casoDeErrores(nombre);
+    assert.ok(entrada.respuesta.cuerpoBase64, `${nombre}: con los bytes exactos`);
+    assert.equal(esperado.clase, 'ErrorDeNegocio', nombre);
+    assert.equal(esperado.codigo, null, nombre);
+    assert.equal(esperado.mensaje, mensaje, nombre);
+  }
+});
+
+test('errores.json: código, subcódigo y Message se leen del texto decodificado (U4)', async () => {
+  const esperados = [
+    ['UTF-8 inválido tras CODIGO:', 'ErrorDeNegocio', 'CERT_EN_PROCESO', null],
+    ['UTF-8 inválido tras SUBCODIGO:', 'ErrorDeNegocio', 'CERT_ERROR', 'CERT_REVOCADO'],
+    ['UTF-8 inválido con el código en la cabecera', 'ErrorDeNegocio', 'UKN', null],
+    ['UTF-8 inválido en el Message del framework', 'ErrorDeFramework', null, null],
+    ['401 con UTF-8 inválido en el cuerpo', 'ErrorDeAutenticacion', null, null],
+  ];
+  for (const [nombre, clase, codigo, subcodigo] of esperados) {
+    const { esperado } = await casoDeErrores(nombre);
+    assert.equal(esperado.clase, clase, nombre);
+    assert.equal(esperado.codigo, codigo, nombre);
+    assert.equal(esperado.subcodigo, subcodigo, nombre);
+    assert.equal(esperado.mensaje, `X${U}Y`, nombre);
+  }
+});
+
+test('errores.json: un 2xx con bytes inválidos fuera de un texto, un BOM mal puesto, NaN o Infinity no es JSON (U2, U5)', async () => {
+  for (const nombre of [
+    '200 con UTF-8 inválido fuera de un texto: no es JSON',
+    '200 que empieza con un byte inválido: no es JSON',
+    '200 que termina con un byte inválido: no es JSON',
+    '200 con un BOM cortado (EF BB) antes de {}: no es JSON',
+    '200 con blanco antes del BOM: no es JSON',
+    '200 con dos BOM: no es JSON',
+    '200 con NaN: no es JSON',
+    '200 con Infinity: no es JSON',
+    '200 con -Infinity: no es JSON',
+    '200 con NaN dentro de un objeto: no es JSON',
+  ]) {
+    const { entrada, esperado } = await casoDeErrores(nombre);
+    assert.equal(entrada.respuesta.status, 200, nombre);
+    assert.equal(esperado.clase, 'ErrorDeApi', nombre);
+    assert.equal(esperado.mensaje, DOSXX_NO_JSON, nombre);
+  }
+  for (const [nombre, html] of [
+    ['HTML: C2 A0 antes de <head> es HTML', true],
+    ['HTML: A0 suelto antes de <html> es HTML', true],
+  ]) {
+    const { esperado } = await casoDeErrores(nombre);
+    assert.equal(esperado.mensaje === HTML_DE_INTERMEDIARIO, html, nombre);
+  }
+});
+
+test('reintentos.json: los datos de un 2xx con Unicode mal formado, BOM y claves repetidas (U1, U2, U5)', async () => {
+  const { casos } = JSON.parse(await leerGuardado('reintentos.json'));
+  const esperados = {
+    '200 con UTF-8 válido: los datos no cambian': { nombre: 'Compañía Ñandú — 20 € 😀' },
+    '200 con UTF-8 inválido en un texto: un U+FFFD en los datos': { Comentario: `X${U}Y` },
+    '200 con UTF-8 inválido en una clave: un U+FFFD en la clave': { [`X${U}`]: 1 },
+    '200 con la tabla 3-8 de Unicode en un texto': `a${U}${U}${U}b${U}c${U}${U}d`,
+    '200 con BOM y JSON: el BOM no va en los datos': { a: 1 },
+    '200 con un BOM dentro de un texto: se conserva': { a: 'x﻿y' },
+    '200 con charset latin1: se lee como UTF-8': { a: `Caf${U}` },
+    'caf_v1_descargar: 200 con UTF-8 inválido en un texto es éxito, un solo pedido': { Comentario: `X${U}Y` },
+    '200 con una clave repetida: gana la última': { a: 2 },
+    '200 con un objeto repetido: gana el último entero': { a: { c: 2 } },
+  };
+  for (const [nombre, datos] of Object.entries(esperados)) {
+    const caso = casos.find((c) => c.nombre === nombre);
+    assert.ok(caso, `falta «${nombre}»`);
+    assert.deepEqual(caso.esperado, { intentos: 1, datos }, nombre);
+  }
+  const fuera = casos.find((c) => c.nombre === 'caf_v1_descargar: 200 con un byte inválido fuera de un texto no es JSON, un solo pedido');
+  assert.deepEqual(fuera.esperado, { intentos: 1, lanza: 'ErrorDeApi' });
+  const automatico = casos.find((c) => c.nombre === 'código automático con UTF-8 inválido en el mensaje se reintenta igual');
+  assert.deepEqual(automatico.esperado, { intentos: 2 });
 });

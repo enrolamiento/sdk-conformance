@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "casos": [
     {
       "nombre": "409 sin código: límite de pedidos",
@@ -1138,6 +1138,1014 @@
             "Content-Type": "application/json"
           },
           "cuerpo": " {}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "UTF-8 válido: el mensaje no cambia",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpo": "Compañía Ñandú — 20 € 😀"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Compañía Ñandú — 20 € 😀",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: la tabla 3-8 de Unicode",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "YfGAgOGAwmKAY4C/ZA=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "a���b�c��d",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: 80 suelto es un U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WIBZ"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: FF es un U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WP9Z"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: C0 AF (sobrelarga) son dos U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WMCvWQ=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X��Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: E0 80 80 (sobrelarga) son tres U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WOCAgFk="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X���Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: ED A0 80 (surrogate codificado) son tres U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WO2ggFk="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X���Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: F4 90 80 80 (mayor que U+10FFFF) son cuatro U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WPSQgIBZ"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X����Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: E2 82 (€ cortado) es un U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WOKCWQ=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: F0 9F 98 (😀 cortado) es un U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WPCfmFk="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "subparte maximal: E2 82 41 es un U+FFFD y la A",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "WOKCQVk="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�AY",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido al comienzo de un error sin código",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "gE9jdXJyacOzIHVuIGVycm9yLg=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "�Ocurrió un error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido al final de un error sin código",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "T2N1cnJpw7MgdW4gZXJyb3Iuwg=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Ocurrió un error.�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido tras CODIGO:",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 400,
+          "cabeceras": {},
+          "cuerpoBase64": "Q0VSVF9FTl9QUk9DRVNPOljiglk="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 400,
+        "codigo": "CERT_EN_PROCESO",
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_EN_PROCESO"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido tras SUBCODIGO:",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "Q0VSVF9FUlJPUjpDRVJUX1JFVk9DQURPOliAWQ=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "CERT_ERROR",
+        "subcodigo": "CERT_REVOCADO",
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-CERT_ERROR"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido con el código en la cabecera",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "X-Codigo-Error": "UKN"
+          },
+          "cuerpoBase64": "WIBZ"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": "UKN",
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/#error-UKN"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido en el Message del framework",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "eyJNZXNzYWdlIjoiWOKCWSJ9"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "UTF-8 inválido fuera de un texto en un JSON con Message: no es del framework",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "eyJNZXNzYWdlIjoieCJ9gA=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "{\"Message\":\"x\"}�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "401 con UTF-8 inválido en el cuerpo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {},
+          "cuerpoBase64": "WIBZ"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "X�Y",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con UTF-8 inválido fuera de un texto: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "eyJhIjoxgH0="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 que empieza con un byte inválido: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "gHt9"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 que termina con un byte inválido: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "e33C"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con un BOM cortado (EF BB) antes de {}: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "77t7fQ=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con blanco antes del BOM: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "IO+7v3t9"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con dos BOM: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpoBase64": "77u/77u/e30="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "HTML: A0 suelto antes de <head> no es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "oDxoZWFkPjx0aXRsZT54PC90aXRsZT48L2hlYWQ+"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "�<head><title>x</title></head>",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "HTML: C2 A0 antes de <head> es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "wqA8aGVhZD48dGl0bGU+eDwvdGl0bGU+PC9oZWFkPg=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "HTML: A0 suelto antes de <html> es HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {},
+          "cuerpoBase64": "oDxodG1sPjxib2R5Png8L2JvZHk+PC9odG1sPg=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con una página HTML y no con un error de la API; puede venir de un intermediario, como un firewall o un proxy.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "charset latin1 se ignora: E9 es un U+FFFD",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "Content-Type": "text/plain; charset=iso-8859-1"
+          },
+          "cuerpoBase64": "Q2Fm6SBjZXJyYWRvLg=="
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeNegocio",
+        "jerarquia": [
+          "ErrorDeNegocio",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Caf� cerrado.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con NaN: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "NaN"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con Infinity: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "Infinity"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con -Infinity: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "-Infinity"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con NaN dentro de un objeto: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"a\":NaN}"
         }
       },
       "esperado": {
