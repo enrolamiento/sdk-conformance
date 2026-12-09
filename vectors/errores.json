@@ -2162,6 +2162,581 @@
         "operacion": "certificaciones_v1_consultar",
         "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
       }
+    },
+    {
+      "nombre": "Message con un alto suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"a\\ud800b\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "a�b",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un bajo suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"a\\udc00b\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "a�b",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un par invertido: dos sueltos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"a\\udc00\\ud800b\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "a��b",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un alto al final",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"ab\\ud800\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "ab�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un alto y una A",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\ud800A\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "�A",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un alto y el texto literal \\\\udc00",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\ud800\\\\udc00\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "�\\udc00",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un par válido: su carácter",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\ud83d\\ude00\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "😀",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un alto suelto en mayúsculas",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"a\\uD800b\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "a�b",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un par válido en mayúsculas",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\uD83D\\uDE00\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "😀",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con la barra escapada: el texto literal \\\\ud800",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\\\ud800\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "\\ud800",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un surrogate suelto en otra clave",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"No encontrado.\",\"\\ud800\":1}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "No encontrado.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con surrogates sueltos anidados en otro campo",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"No encontrado.\",\"Detalle\":[{\"a\\udc00\":[\"\\ud800\"]}]}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "No encontrado.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con un surrogate suelto en un campo que no se lee",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 500,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"Error.\",\"StackTrace\":\"en x\\ud800\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 500,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message con __proto__ y un surrogate suelto en su clave",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"__proto__\":{\"\\ud800\":1},\"Message\":\"x\\ud800\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "x�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "401 con Message con un surrogate suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 401,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"Authorization has been denied\\ud800\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeAutenticacion",
+        "jerarquia": [
+          "ErrorDeAutenticacion",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 401,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "Authorization has been denied�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message de solo un surrogate suelto: no es un mensaje vacío",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"\\udc00\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "�",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "Message HTML con un surrogate suelto: sigue siendo HTML",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 404,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"Message\":\"<html>\\ud800</html>\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeFramework",
+        "jerarquia": [
+          "ErrorDeFramework",
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 404,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "El mensaje del error viene en HTML y no se muestra aquí; la respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
+    },
+    {
+      "nombre": "200 con un escape de surrogate cortado: no es JSON",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuesta": {
+          "status": 200,
+          "cabeceras": {
+            "Content-Type": "application/json"
+          },
+          "cuerpo": "{\"a\":\"\\ud8\"}"
+        }
+      },
+      "esperado": {
+        "clase": "ErrorDeApi",
+        "jerarquia": [
+          "ErrorDeApi",
+          "EnrolamientoError"
+        ],
+        "status": 200,
+        "codigo": null,
+        "subcodigo": null,
+        "mensaje": "La API respondió con éxito (status 2xx), pero con un cuerpo que no es JSON. La operación pudo realizarse: verifique su resultado antes de repetirla, porque repetirla podría hacerla dos veces (por ejemplo, timbrar folios otra vez). El SDK no la reintenta. La respuesta completa está en el error.",
+        "reintentable": null,
+        "operacion": "certificaciones_v1_consultar",
+        "urlDeAyuda": "https://developers.enrolamiento.cl/docs/errores-y-reintentos/"
+      }
     }
   ]
 }

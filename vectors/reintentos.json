@@ -1224,6 +1224,466 @@
           }
         }
       }
+    },
+    {
+      "nombre": "200 con un alto suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"a\\ud800b\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "a�b"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un bajo suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"a\\udc00b\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "a�b"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un par invertido: dos sueltos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"a\\udc00\\ud800b\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "a��b"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un alto al final",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"ab\\ud800\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "ab�"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un alto y una A",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"\\ud800A\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "�A"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un alto y el texto literal \\\\udc00",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"\\ud800\\\\udc00\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "�\\udc00"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un par válido: su carácter",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"\\ud83d\\ude00\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "😀"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un alto suelto en mayúsculas",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"a\\uD800b\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "a�b"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un par válido en mayúsculas",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"\\uD83D\\uDE00\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "😀"
+        }
+      }
+    },
+    {
+      "nombre": "200 con la barra escapada: el texto literal \\\\ud800",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\":\"\\\\ud800\"}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a": "\\ud800"
+        }
+      }
+    },
+    {
+      "nombre": "200 con un surrogate suelto en una clave",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"a\\ud800\":1,\"\\udc00\":2}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "a�": 1,
+          "�": 2
+        }
+      }
+    },
+    {
+      "nombre": "200 con dos claves que quedan iguales: gana la última",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"\\ud800\":1,\"b\":2,\"\\udc00\":3}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "�": 3,
+          "b": 2
+        }
+      }
+    },
+    {
+      "nombre": "200 con surrogates sueltos anidados en arreglos y objetos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "[{\"a\":[\"x\\udc00\",{\"b\\ud800\":\"\\ud800\",\"c\":[[[\"\\udfff\"]]]}]},\"\\ud800\",1,null]"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": [
+          {
+            "a": [
+              "x�",
+              {
+                "b�": "�",
+                "c": [
+                  [
+                    [
+                      "�"
+                    ]
+                  ]
+                ]
+              }
+            ]
+          },
+          "�",
+          1,
+          null
+        ]
+      }
+    },
+    {
+      "nombre": "200 con un surrogate suelto en un campo que la operación no lee",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"Rut\":\"11111111-1\",\"CampoNuevo\":{\"Nota\":\"x\\ud800\"}}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "Rut": "11111111-1",
+          "CampoNuevo": {
+            "Nota": "x�"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "200 con __proto__ como clave y un surrogate suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"__proto__\":{\"x\\ud800\":1},\"\\udc00\":2}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "__proto__": {
+            "x�": 1
+          },
+          "�": 2
+        }
+      }
+    },
+    {
+      "nombre": "200 con BOM y un surrogate suelto",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "77u/Ilx1ZDgwMCI="
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": "�"
+      }
+    },
+    {
+      "nombre": "caf_v1_descargar: 200 con un surrogate suelto es éxito, un solo pedido",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{\"Caf\":\"\\udfff\"}"
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": {
+          "Caf": "�"
+        }
+      }
     }
   ]
 }

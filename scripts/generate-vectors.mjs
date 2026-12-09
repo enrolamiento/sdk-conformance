@@ -347,6 +347,23 @@ const CONTENT_JSON_LATIN1 = { 'Content-Type': 'application/json; charset=iso-885
 /** La tabla 3-8 de Unicode: da a, tres U+FFFD, b, uno, c, dos y d. */
 const TABLA_3_8 = hex('61 F1 80 80 E1 80 C2 62 80 63 80 BF 64');
 
+/**
+ * Las filas de U3 en un texto (GUIDELINES §5): el caso y el texto tal como va entre comillas en el JSON, con los
+ * escapes escritos (`\\ud800` en el código es `\ud800` en el cuerpo).
+ */
+const U3_EN_UN_TEXTO = [
+  ['un alto suelto', 'a\\ud800b'],
+  ['un bajo suelto', 'a\\udc00b'],
+  ['un par invertido: dos sueltos', 'a\\udc00\\ud800b'],
+  ['un alto al final', 'ab\\ud800'],
+  ['un alto y una A', '\\ud800A'],
+  ['un alto y el texto literal \\\\udc00', '\\ud800\\\\udc00'],
+  ['un par válido: su carácter', '\\ud83d\\ude00'],
+  ['un alto suelto en mayúsculas', 'a\\uD800b'],
+  ['un par válido en mayúsculas', '\\uD83D\\uDE00'],
+  ['la barra escapada: el texto literal \\\\ud800', '\\\\ud800'],
+];
+
 function definicionesDeErrores() {
   const r = (status, cabeceras, cuerpo) => ({ status, cabeceras, cuerpo });
   return [
@@ -466,6 +483,24 @@ function definicionesDeErrores() {
     { nombre: '200 con Infinity: no es JSON', respuesta: r(200, CONTENT_JSON, 'Infinity') },
     { nombre: '200 con -Infinity: no es JSON', respuesta: r(200, CONTENT_JSON, '-Infinity') },
     { nombre: '200 con NaN dentro de un objeto: no es JSON', respuesta: r(200, CONTENT_JSON, '{"a":NaN}') },
+    // Desde vectors-v3 (GUIDELINES §5, U3, generados con Node 0.8.0): en el Message del framework, cada surrogate
+    // escapado sin pareja es un U+FFFD, y la familia no cambia. Los cuerpos llevan el escape tal como llega: `\\ud800`
+    // en el código es `\ud800`, seis caracteres, en el cuerpo.
+    ...U3_EN_UN_TEXTO.map(([caso, texto]) => ({ nombre: `Message con ${caso}`, respuesta: r(404, CONTENT_JSON, `{"Message":"${texto}"}`) })),
+    { nombre: 'Message con un surrogate suelto en otra clave', respuesta: r(404, CONTENT_JSON, '{"Message":"No encontrado.","\\ud800":1}') },
+    {
+      nombre: 'Message con surrogates sueltos anidados en otro campo',
+      respuesta: r(404, CONTENT_JSON, '{"Message":"No encontrado.","Detalle":[{"a\\udc00":["\\ud800"]}]}'),
+    },
+    {
+      nombre: 'Message con un surrogate suelto en un campo que no se lee',
+      respuesta: r(500, CONTENT_JSON, '{"Message":"Error.","StackTrace":"en x\\ud800"}'),
+    },
+    { nombre: 'Message con __proto__ y un surrogate suelto en su clave', respuesta: r(404, CONTENT_JSON, '{"__proto__":{"\\ud800":1},"Message":"x\\ud800"}') },
+    { nombre: '401 con Message con un surrogate suelto', respuesta: r(401, CONTENT_JSON, '{"Message":"Authorization has been denied\\ud800"}') },
+    { nombre: 'Message de solo un surrogate suelto: no es un mensaje vacío', respuesta: r(404, CONTENT_JSON, '{"Message":"\\udc00"}') },
+    { nombre: 'Message HTML con un surrogate suelto: sigue siendo HTML', respuesta: r(404, CONTENT_JSON, '{"Message":"<html>\\ud800</html>"}') },
+    { nombre: '200 con un escape de surrogate cortado: no es JSON', respuesta: r(200, CONTENT_JSON, '{"a":"\\ud8"}') },
   ];
 }
 
@@ -651,6 +686,36 @@ function definicionesDeReintentos() {
       ...consultar,
       conDatos: true,
       respuestas: [json200('{"a":{"b":1},"a":{"c":2}}')],
+    },
+    // Desde vectors-v3 (GUIDELINES §5, U3, generados con Node 0.8.0): en el JSON de un 2xx, cada surrogate escapado
+    // sin pareja, en un texto o una clave, es un U+FFFD en los datos, y la respuesta sigue siendo éxito.
+    ...U3_EN_UN_TEXTO.map(([caso, texto]) => ({ nombre: `200 con ${caso}`, ...consultar, conDatos: true, respuestas: [json200(`{"a":"${texto}"}`)] })),
+    { nombre: '200 con un surrogate suelto en una clave', ...consultar, conDatos: true, respuestas: [json200('{"a\\ud800":1,"\\udc00":2}')] },
+    {
+      nombre: '200 con dos claves que quedan iguales: gana la última',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200('{"\\ud800":1,"b":2,"\\udc00":3}')],
+    },
+    {
+      nombre: '200 con surrogates sueltos anidados en arreglos y objetos',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200('[{"a":["x\\udc00",{"b\\ud800":"\\ud800","c":[[["\\udfff"]]]}]},"\\ud800",1,null]')],
+    },
+    {
+      nombre: '200 con un surrogate suelto en un campo que la operación no lee',
+      ...consultar,
+      conDatos: true,
+      respuestas: [json200('{"Rut":"11111111-1","CampoNuevo":{"Nota":"x\\ud800"}}')],
+    },
+    { nombre: '200 con __proto__ como clave y un surrogate suelto', ...consultar, conDatos: true, respuestas: [json200('{"__proto__":{"x\\ud800":1},"\\udc00":2}')] },
+    { nombre: '200 con BOM y un surrogate suelto', ...consultar, conDatos: true, respuestas: [json200Bytes(hex('EF BB BF'), '"\\ud800"')] },
+    {
+      nombre: 'caf_v1_descargar: 200 con un surrogate suelto es éxito, un solo pedido',
+      ...descargar,
+      conDatos: true,
+      respuestas: [json200('{"Caf":"\\udfff"}'), ok],
     },
   ];
 }
