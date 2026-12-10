@@ -579,7 +579,8 @@
           "ambiente": 0,
           "Data": "cGZ4LWRlLXBydWViYQ==",
           "Contrasenna": "clave-de-prueba",
-          "correoContactoEmpresa": "dte+caf@ejemplo.cl"
+          "correoContactoEmpresa": "dte+caf@ejemplo.cl",
+          "correoContactoSii": "sii@ejemplo.cl"
         },
         "ambienteDelCliente": null
       },
@@ -589,6 +590,7 @@
         "ruta": "/v1/certificaciones/11111111-1/actualizar-casillas-intercambio",
         "query": {
           "correoContactoEmpresa": "dte+caf@ejemplo.cl",
+          "correoContactoSii": "sii@ejemplo.cl",
           "ambiente": "0"
         },
         "cuerpo": {
@@ -597,6 +599,7 @@
         },
         "queryCodificada": {
           "correoContactoEmpresa": "dte%2Bcaf%40ejemplo.cl",
+          "correoContactoSii": "sii%40ejemplo.cl",
           "ambiente": "0"
         }
       }
