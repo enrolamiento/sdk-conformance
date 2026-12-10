@@ -475,10 +475,12 @@ Qué etiquetas pasa cada SDK publicado, en su CI. Se actualiza con cada publicac
 | .NET | 0.1.0 | `vectors-v1` | — |
 | .NET | 0.1.1 | `vectors-v2` | — |
 | .NET | 0.2.0 | `vectors-v3` | — |
+| .NET | 0.3.0 | `vectors-v4` | — |
 | PHP | 0.1.0 | `vectors-v1` | `catalog-v1` |
 | PHP | 0.1.1 | `vectors-v2` | `catalog-v1.1` |
 | PHP | 0.1.2 | `vectors-v2` | `catalog-v1.1` |
 | PHP | 0.2.0 | `vectors-v3` | `catalog-v1.1` |
+| PHP | 0.3.0 | `vectors-v4` | `catalog-v1.1` |
 
 El SDK de Node es la referencia: genera los vectores, y no usa el catálogo. .NET genera su código desde el contrato.
 
