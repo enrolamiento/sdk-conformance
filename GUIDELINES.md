@@ -416,7 +416,8 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
   agrega nada.
 - Un valor de `cabeceras`, también el `User-Agent`, con un salto de línea, un carácter de control que no sea el
   tabulador, DEL o un carácter sobre U+00FF es un `ErrorDeConfiguracion`, sin enviar el pedido. El mensaje no copia
-  el valor.
+  el valor. Un carácter entre U+0080 y U+00FF (`ñ`) se envía como un byte en Latin-1, como lo hacen Node y el
+  `http.client` de Python: es la codificación de los valores de cabecera de HTTP, no UTF-8.
 
 Vectores: [`vectors/parametros.json`](vectors/parametros.json), los casos `User-Agent`.
 
