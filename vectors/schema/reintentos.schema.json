@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Vectores de reintentos (decisión 4), formato 2",
+  "title": "Vectores de reintentos (decisión 4), formato 3",
   "description": "vectors/reintentos.json. Un harness rechaza una `version` que no conoce y toda clave desconocida en un caso; este esquema hace lo mismo.",
   "type": "object",
   "additionalProperties": false,
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "version": {
-      "const": 2
+      "const": 3
     },
     "casos": {
       "type": "array",
@@ -115,22 +115,64 @@
             },
             "datos": {
               "description": "El valor JSON que devolvió la llamada, si terminó bien. Si no viene, no se compara."
+            },
+            "sinDatos": {
+              "const": true,
+              "description": "Desde el formato 3: la llamada terminó bien y no devolvió datos (el «sin datos» del lenguaje)."
             }
           },
-          "not": {
-            "required": [
-              "lanza",
-              "datos"
-            ],
-            "properties": {
-              "lanza": {
-                "type": "string"
-              },
-              "datos": {
-                "description": "El valor JSON que devolvió la llamada, si terminó bien. Si no viene, no se compara."
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "lanza",
+                  "datos"
+                ],
+                "properties": {
+                  "lanza": {
+                    "type": "string"
+                  },
+                  "datos": {
+                    "description": "El valor JSON que devolvió la llamada, si terminó bien. Si no viene, no se compara."
+                  }
+                }
+              }
+            },
+            {
+              "not": {
+                "required": [
+                  "lanza",
+                  "sinDatos"
+                ],
+                "properties": {
+                  "lanza": {
+                    "type": "string"
+                  },
+                  "sinDatos": {
+                    "const": true,
+                    "description": "Desde el formato 3: la llamada terminó bien y no devolvió datos (el «sin datos» del lenguaje)."
+                  }
+                }
+              }
+            },
+            {
+              "not": {
+                "required": [
+                  "datos",
+                  "sinDatos"
+                ],
+                "properties": {
+                  "datos": {
+                    "description": "El valor JSON que devolvió la llamada, si terminó bien. Si no viene, no se compara."
+                  },
+                  "sinDatos": {
+                    "const": true,
+                    "description": "Desde el formato 3: la llamada terminó bien y no devolvió datos (el «sin datos» del lenguaje)."
+                  }
+                }
               }
             }
-          }
+          ]
         }
       }
     },

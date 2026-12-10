@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Vectores de parámetros y claves desconocidas (decisión 3)",
+  "title": "Vectores de parámetros y claves desconocidas (decisión 3), formato 2",
   "description": "vectors/parametros.json. Un harness rechaza una `version` que no conoce y toda clave desconocida en un caso; este esquema hace lo mismo.",
   "type": "object",
   "additionalProperties": false,
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "version": {
-      "const": 1
+      "const": 2
     },
     "casos": {
       "type": "array",
@@ -59,6 +59,44 @@
                 "integer",
                 "null"
               ]
+            },
+            "opcionesDelCliente": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cabeceras"
+              ],
+              "description": "Desde el formato 2: las opciones del cliente o de la llamada. Solo `cabeceras`, de nombre a texto; `null` es una cabecera ausente.",
+              "properties": {
+                "cabeceras": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "opcionesDeLlamada": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cabeceras"
+              ],
+              "description": "Desde el formato 2: las opciones del cliente o de la llamada. Solo `cabeceras`, de nombre a texto; `null` es una cabecera ausente.",
+              "properties": {
+                "cabeceras": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
             }
           }
         },
@@ -106,6 +144,20 @@
                   "additionalProperties": {
                     "type": "string"
                   }
+                },
+                "queryCodificada": {
+                  "type": "object",
+                  "description": "Desde el formato 2: la query tal como va en la URL, sin decodificar, de nombre a valor codificado. El orden no importa.",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "userAgentDelIntegrador": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Desde el formato 2: lo que va detrás del User-Agent del SDK, separado por un espacio; `null`, el User-Agent es solo el del SDK."
                 }
               }
             },

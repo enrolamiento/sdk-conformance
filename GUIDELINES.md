@@ -14,8 +14,10 @@ vectores. Un SDK no se aparta por su cuenta.
   `referencia_externa`, `tipoDocumento`, también cuando el nombre tiene una errata (`Estapa` en la query de
   `certificaciones_v1_buscar`). Es la decisión de Node: no traducir evita dos documentaciones, la de la API y la del
   SDK. Los parámetros de ruta, de query y del cuerpo van juntos en un solo objeto (o el equivalente del lenguaje).
-- **Un parámetro que va en una cabecera** se nombra por la cabecera, sin la `X-` inicial y en la convención de
-  nombres de variables del lenguaje: `X-Consultar-Sii` es `consultarSii` en Node.
+- **Un parámetro que va en una cabecera** se nombra por la cabecera, sin la `X-` inicial y en camelCase:
+  `X-Consultar-Sii` es `consultarSii`, la clave de `enCabecera` del [catálogo](README.md#el-catálogo). Es el mismo
+  nombre en Node, PHP y Python, como los demás parámetros. Solo una capa tipada cuyas propiedades van en otra
+  convención lo cambia: `ConsultarSii` en las clases de parámetros de .NET.
 - **Los grupos y los métodos salen de `x-sdk-group` y `x-sdk-name`** del contrato, en la convención del lenguaje.
   Un punto en `x-sdk-group` es un subgrupo (`certificaciones.v1`); un punto o un guion bajo en `x-sdk-name` se
   junta en un solo nombre (`anulacion_masiva.anular` es `anulacionMasivaAnular` en Node).
@@ -61,7 +63,39 @@ Vectores: [`vectors/ambiente.json`](vectors/ambiente.json).
 - Una clave sin valor (`undefined` en Node) se ignora. Un parámetro de ruta que falta, vacío, `.` o `..` también es
   `ErrorDeConfiguracion`.
 
-Vectores: [`vectors/parametros.json`](vectors/parametros.json).
+### Ausente y nulo
+
+Un lenguaje que no distingue «sin valor» de «nulo» (Python tiene solo `None`) tiene que dar lo mismo que Node, que sí
+los distingue. Por eso `null` (`None` en Python) vale lo mismo que un parámetro ausente donde un parámetro ausente
+tiene sentido:
+
+- **En la query y en una cabecera, `null` es un parámetro ausente**: no se envía. Tampoco el valor `null` de una de
+  las `cabeceras` de las opciones, que deja la del cliente si la llamada la anula.
+- **En `ambiente`, `null` es un ambiente ausente**, en la llamada y en el cliente: se toma el otro y, si tampoco hay,
+  falta ([decisión 2](#2-ambiente)). Nunca es «un valor inválido» ni deja salir el pedido sin ambiente.
+- **En el cuerpo, `null` es el `null` de JSON**: la propiedad va, con ese valor.
+- **En la ruta, `null` es un parámetro que falta**: `ErrorDeConfiguracion`.
+- **Una clave desconocida con `null` sigue siendo desconocida**: `ErrorDeConfiguracion`, con su sugerencia. `null`
+  no la vuelve ausente; solo `undefined` en Node, que Python no tiene.
+
+### Cómo se escriben en la URL
+
+- **Un booleano es `true` o `false`**, en minúsculas (no `True`). **Un número entero, sin parte decimal ni exponente**
+  (`100`, no `100.0` ni `1e2`). Es lo que da `String()` en Node.
+- **La ruta se codifica como `encodeURIComponent`**: quedan sin codificar las letras y los dígitos ASCII y
+  `-_.!~*'()`; todo otro carácter va como los `%XX` de sus bytes UTF-8, con el hexadecimal en mayúsculas.
+  `a b+ñ` es `a%20b%2B%C3%B1`.
+- **La query se codifica como `URLSearchParams` de Node** (`application/x-www-form-urlencoded`): quedan sin codificar
+  las letras y los dígitos ASCII y `*-._`; el espacio va como `+`; todo otro carácter, como los `%XX` de sus bytes
+  UTF-8, en mayúsculas. `~` es `%7E` y `'` es `%27`. Un texto vacío va con el signo igual (`mensaje=`).
+- El orden de los parámetros de la query no importa.
+
+Los dos codificadores de la biblioteca estándar de casi todo lenguaje difieren en algo de esto (`~`, `*`, `!'()`, el
+espacio): un SDK que no es el de Node escribe el suyo. Los vectores comparan la query y la ruta codificadas, desde
+`vectors-v4` (`queryCodificada`).
+
+Vectores: [`vectors/parametros.json`](vectors/parametros.json) y, para `ambiente` nulo,
+[`vectors/ambiente.json`](vectors/ambiente.json).
 
 ## 4. Reintentos solo según el contrato
 
@@ -146,7 +180,9 @@ SDK que la devuelve como éxito le entrega a quien integra basura donde esperaba
 - **Qué se ignora al leer el cuerpo:** un BOM (U+FEFF) al comienzo, uno solo, y el blanco de JSON: el espacio,
   `\t`, `\n` y `\r`. Nada más: U+00A0, NUL y U+2003, por ejemplo, no son blanco en esta regla.
 - **Un 2xx cuyo cuerpo queda vacío sin esas dos cosas es «sin datos»**, no un error: `undefined` en Node, `null` en
-  PHP, o lo que use el lenguaje. También un cuerpo con solo un BOM.
+  PHP, `None` en Python, o lo que use el lenguaje. También un cuerpo con solo un BOM. Vale **en toda operación,
+  también en la que declara un tipo de respuesta**: un método tipado devuelve el «sin datos» de su tipo (`null` en
+  .NET), no lanza. En Python y en PHP, «sin datos» y el JSON `null` dan lo mismo; en Node no.
 - **Si no, el cuerpo sin ese BOM tiene que ser exactamente un valor JSON completo**, con blanco de JSON opcional
   alrededor, como ya lo permite la gramática de JSON. Si no lo es, es un `ErrorDeApi` de la clase base, no de una
   subclase:
@@ -318,10 +354,26 @@ ningún valor de texto de `params`.
   hora actual en ISO 8601.
 - **La firma**: `X-Enrolamiento-Firma: sha256=<hex>`, el HMAC-SHA256 de `<X-Enrolamiento-Fecha>.` seguido de los
   bytes exactos del cuerpo, con el secreto como texto UTF-8 (no se decodifica de hexadecimal).
+- **La firma cubre los bytes crudos**, tal como llegaron: un BOM al comienzo es parte de lo firmado. Un cuerpo con BOM
+  firmado sin él, o al revés, no pasa.
 - **Comparación en tiempo constante.**
 - **El orden**: secreto; cabeceras `X-Enrolamiento-Fecha` y `X-Enrolamiento-Firma` (sin importar mayúsculas);
-  firma; fecha (ISO 8601 con desfase o `Z`) dentro de `toleranciaMs` hacia atrás o hacia adelante; recién entonces
-  el cuerpo, que tiene que ser un objeto JSON en UTF-8 con `evento` de texto.
+  firma; fecha dentro de `toleranciaMs` hacia atrás o hacia adelante; recién entonces el cuerpo, que tiene que ser un
+  objeto JSON con `evento` de texto.
+- **La fecha** es `aaaa-mm-ddThh:mm:ss`, con fracción de segundo opcional, y `Z` o un desfase `±hh:mm`. Cada campo
+  tiene que estar en su rango: el mes de 01 a 12; el día, hasta el último de su mes (el 29 de febrero, solo en un año
+  bisiesto: divisible por 4, salvo los siglos que no son divisibles por 400); la hora de 00 a 23; los minutos y los
+  segundos de 00 a 59; el desfase, de `-23:59` a `+23:59`. Una fecha fuera del calendario es una firma mal formada
+  (`ErrorDeFirma`), aunque el lenguaje la corra a otra: `Date.parse` de JavaScript lee el 30 de febrero como el 2 de
+  marzo y las `24:00` como el día siguiente.
+- **El cuerpo**, después de la firma y la fecha:
+  - se decodifica como **UTF-8 estricto**: un byte inválido rechaza la entrega. **U1 no se aplica**: un webhook
+    viene firmado por la API, y lo mal formado no se repara, se rechaza;
+  - se quita **un solo BOM inicial**; un segundo BOM, o uno después de un blanco, deja un cuerpo que no es JSON;
+  - **U3 tampoco se aplica**: un escape `\uD800`–`\uDFFF` sin pareja, en cualquier parte del texto (en un valor, en
+    una clave, también en una clave repetida que pierde), rechaza la entrega. Un par alto y bajo es su carácter, y
+    `"\\ud800"` (la barra escapada) es el texto literal;
+  - **U5 sí**: `NaN`, `Infinity` y `-Infinity` no son JSON, y con una clave repetida gana la última, entera.
 - **Un `evento` desconocido se devuelve igual**: la API puede agregar eventos sin romper un SDK anterior.
 - El cuerpo se recibe crudo (texto o bytes), nunca un objeto ya parseado.
 - Sin secreto, ni en las opciones ni en el entorno, `ErrorDeConfiguracion`.
@@ -358,7 +410,16 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
   se generó).
 - **Su CI falla si regenerar desde el contrato da diff.** Una revisión periódica compara además la copia del
   contrato con la publicada.
-- Cada pedido lleva `User-Agent: enrolamiento-<lenguaje>/<VERSION>` (`enrolamiento-node/0.5.0`).
+- Cada pedido lleva `User-Agent: enrolamiento-<lenguaje>/<VERSION>` (`enrolamiento-node/0.5.0`), **siempre primero**.
+  Si las `cabeceras` del cliente o de la llamada traen un `User-Agent` (el nombre sin importar mayúsculas), no lo
+  reemplaza: va detrás, separado por un espacio (`enrolamiento-python/0.1.0 mi-erp/2.3`). El de la llamada gana al
+  del cliente, como toda cabecera. Se le quitan el espacio y los tabuladores de los extremos, y si queda vacío no se
+  agrega nada.
+- Un valor de `cabeceras`, también el `User-Agent`, con un salto de línea, un carácter de control que no sea el
+  tabulador, DEL o un carácter sobre U+00FF es un `ErrorDeConfiguracion`, sin enviar el pedido. El mensaje no copia
+  el valor.
+
+Vectores: [`vectors/parametros.json`](vectors/parametros.json), los casos `User-Agent`.
 
 ## 12. Conformidad
 
@@ -366,12 +427,19 @@ Vectores: [`vectors/webhooks.json`](vectors/webhooks.json).
   (`vectors-v2`), nunca a `main`.
 - Subir de etiqueta es un cambio del SDK como cualquier otro, con su entrada en el CHANGELOG.
 - Cómo se lee cada archivo de vectores está en el [README](README.md#cómo-se-leen-los-vectores). Cada archivo trae su
-  `version` de formato. `errores.json` y `reintentos.json` están en el **formato 2**: un caso puede traer el cuerpo
-  como bytes exactos (`cuerpoBase64`), y `reintentos.json` puede traer los datos devueltos (`esperado.datos`).
+  `version` de formato. `errores.json` está en el **formato 2**: un caso puede traer el cuerpo como bytes exactos
+  (`cuerpoBase64`). Desde `vectors-v4`, `reintentos.json` está en el **formato 3**, que suma «sin datos»
+  (`esperado.sinDatos`) a los datos devueltos (`esperado.datos`), y `parametros.json` en el **formato 2**, con las
+  `cabeceras` de las opciones, la query codificada y el `User-Agent`.
 - **El ejecutor de un SDK rechaza una `version` que no conoce y cualquier clave que no conoce en un caso**, en vez de
   ignorarlas. Un ejecutor del formato 1 que ignorara `cuerpoBase64` correría el caso con el cuerpo vacío, y podría
   pasar en verde sin probar nada. [`vectors/schema/`](vectors/schema/) trae el JSON Schema de cada archivo, con las
   mismas reglas.
+- **Los nombres de los vectores son los del catálogo**, en `params` y en `entrada.metodo` (el de Node). Un parámetro
+  de cabecera va por su clave de `enCabecera` (`consultarSii`). Un ejecutor cuyo SDK nombra algo distinto (un método
+  en snake_case, una propiedad en PascalCase) lo traduce con la [decisión 1](#1-nombres) antes de llamar; los
+  vectores no traen un nombre por lenguaje. Los nombres de las cabeceras HTTP de lo esperado van en minúsculas y se
+  comparan sin importar mayúsculas.
 - **El corpus de UTF-8** ([`vectors/utf8-corpus.json`](vectors/utf8-corpus.json), desde `vectors-v3`): 5000 cuerpos
   y el texto que da U1 para cada uno. El decodificador del SDK tiene que dar lo mismo en todos. Lo genera un oráculo
   independiente del SDK de Node ([`scripts/utf8_oracle.py`](scripts/utf8_oracle.py)), y la CI de este repositorio

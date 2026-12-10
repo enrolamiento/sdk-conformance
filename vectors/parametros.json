@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "casos": [
     {
       "nombre": "todas las claves conocidas",
@@ -357,6 +357,759 @@
         "ruta": "/v1/certificaciones/stats",
         "query": {},
         "cuerpo": null
+      }
+    },
+    {
+      "nombre": "query: un booleano true y un entero",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "descargarCafAntiguos": true,
+          "ultimoFolio": 100
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "descargarCafAntiguos": "true",
+          "ultimoFolio": "100",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "descargarCafAntiguos": "true",
+          "ultimoFolio": "100",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: un booleano false",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "descargarCafAntiguos": false
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "descargarCafAntiguos": "false",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "descargarCafAntiguos": "false",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: el entero 0",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "ultimoFolio": 0
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "ultimoFolio": "0",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "ultimoFolio": "0",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: un texto con lo que se codifica",
+      "entrada": {
+        "operacion": "caf_v1_anulacion_masiva_anular",
+        "metodo": "caf.anulacionMasivaAnular",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "folioInicial": 1,
+          "folioFinal": 10,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "mensaje": "a b+c~*'()!&=/?#%ñ€😀"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/anulacion-masiva/33/anular/1/10",
+        "query": {
+          "mensaje": "a b+c~*'()!&=/?#%ñ€😀",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "mensaje": "a+b%2Bc%7E*%27%28%29%21%26%3D%2F%3F%23%25%C3%B1%E2%82%AC%F0%9F%98%80",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: lo que no se codifica",
+      "entrada": {
+        "operacion": "caf_v1_anulacion_masiva_anular",
+        "metodo": "caf.anulacionMasivaAnular",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "folioInicial": 1,
+          "folioFinal": 10,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "mensaje": "AZaz09-_.*"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/anulacion-masiva/33/anular/1/10",
+        "query": {
+          "mensaje": "AZaz09-_.*",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "mensaje": "AZaz09-_.*",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: un texto vacío va con el signo igual",
+      "entrada": {
+        "operacion": "caf_v1_anulacion_masiva_anular",
+        "metodo": "caf.anulacionMasivaAnular",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "folioInicial": 1,
+          "folioFinal": 10,
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "mensaje": ""
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/anulacion-masiva/33/anular/1/10",
+        "query": {
+          "mensaje": "",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "mensaje": "",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: un correo con + y @",
+      "entrada": {
+        "operacion": "certificaciones_v1_actualizar_casillas_intercambio",
+        "metodo": "certificaciones.v1.actualizarCasillasIntercambio",
+        "params": {
+          "rut": "11111111-1",
+          "ambiente": 0,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "correoContactoEmpresa": "dte+caf@ejemplo.cl"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/certificaciones/11111111-1/actualizar-casillas-intercambio",
+        "query": {
+          "correoContactoEmpresa": "dte+caf@ejemplo.cl",
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "correoContactoEmpresa": "dte%2Bcaf%40ejemplo.cl",
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "query: la query fija, codificada",
+      "entrada": {
+        "operacion": "respaldos_v1_descargar",
+        "metodo": "respaldos.descargar",
+        "params": {
+          "id": "respaldo-de-prueba"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/respaldos/respaldo-de-prueba/descargar",
+        "query": {
+          "formato": "json"
+        },
+        "cuerpo": null,
+        "queryCodificada": {
+          "formato": "json"
+        }
+      }
+    },
+    {
+      "nombre": "ruta: lo que no se codifica, con !'()*~",
+      "entrada": {
+        "operacion": "respaldos_v1_consultar",
+        "metodo": "respaldos.consultar",
+        "params": {
+          "id": "AZaz09-_.!~*'()"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/respaldos/AZaz09-_.!~*'()",
+        "query": {},
+        "cuerpo": null,
+        "queryCodificada": {}
+      }
+    },
+    {
+      "nombre": "ruta: el espacio, +, %, ñ, € y 😀 se codifican",
+      "entrada": {
+        "operacion": "respaldos_v1_consultar",
+        "metodo": "respaldos.consultar",
+        "params": {
+          "id": "a b+c%ñ€😀"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/respaldos/a%20b%2Bc%25%C3%B1%E2%82%AC%F0%9F%98%80",
+        "query": {},
+        "cuerpo": null,
+        "queryCodificada": {}
+      }
+    },
+    {
+      "nombre": "null en la query es un parámetro ausente",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "descargarCafAntiguos": null,
+          "ultimoFolio": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "null en un parámetro de cabecera es ausente",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "cantidad": 10,
+          "consultarSii": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/descargar/33/10",
+        "query": {
+          "ambiente": "0"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        },
+        "queryCodificada": {
+          "ambiente": "0"
+        }
+      }
+    },
+    {
+      "nombre": "null en el cuerpo va como null",
+      "entrada": {
+        "operacion": "portabilidad_v1_sesiones",
+        "metodo": "portabilidad.sesiones",
+        "params": {
+          "rut": "11111111-1",
+          "referencia_externa": null,
+          "url_retorno": "https://ejemplo.cl/volver"
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/portabilidad/sesiones",
+        "query": {},
+        "cuerpo": {
+          "rut": "11111111-1",
+          "referencia_externa": null,
+          "url_retorno": "https://ejemplo.cl/volver"
+        },
+        "queryCodificada": {}
+      }
+    },
+    {
+      "nombre": "null en las cabeceras de la llamada es una cabecera ausente",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "X-Traza": null
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "queryCodificada": {},
+        "userAgentDelIntegrador": null
+      }
+    },
+    {
+      "nombre": "null en un parámetro de ruta: falta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "clave desconocida con null",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "desconocida": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": null
+      }
+    },
+    {
+      "nombre": "mayúsculas distintas con null (Ambiente)",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0,
+          "Ambiente": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": "ambiente"
+      }
+    },
+    {
+      "nombre": "User-Agent del cliente: va detrás del del SDK",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "mi-erp/2.3"
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": "mi-erp/2.3"
+      }
+    },
+    {
+      "nombre": "User-Agent de la llamada, con el nombre en minúsculas",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "user-agent": "mi-erp/2.3 (soporte@ejemplo.cl)"
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": "mi-erp/2.3 (soporte@ejemplo.cl)"
+      }
+    },
+    {
+      "nombre": "User-Agent de la llamada gana al del cliente",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "cliente/1.0"
+          }
+        },
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "USER-AGENT": "llamada/2.0"
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": "llamada/2.0"
+      }
+    },
+    {
+      "nombre": "User-Agent sin el blanco de los extremos",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": " \t mi-erp/2.3 \t"
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": "mi-erp/2.3"
+      }
+    },
+    {
+      "nombre": "User-Agent vacío no agrega nada",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": ""
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": null
+      }
+    },
+    {
+      "nombre": "User-Agent de solo espacios no agrega nada",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "User-Agent": "   "
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": null
+      }
+    },
+    {
+      "nombre": "User-Agent null en la llamada: queda el del cliente",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "mi-erp/2.3"
+          }
+        },
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "User-Agent": null
+          }
+        }
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "GET",
+        "ruta": "/v1/certificaciones/11111111-1/consultar",
+        "query": {},
+        "cuerpo": null,
+        "userAgentDelIntegrador": "mi-erp/2.3"
+      }
+    },
+    {
+      "nombre": "User-Agent con CR LF",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "mi-erp/2.3\r\nX-Inyectada: 1"
+          }
+        }
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "User-Agent con LF en la llamada",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "User-Agent": "mi-erp\n2.3"
+          }
+        }
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "User-Agent con NUL",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "mi-erp\u00002.3"
+          }
+        }
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "User-Agent con DEL",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDelCliente": {
+          "cabeceras": {
+            "User-Agent": "mi-erp2.3"
+          }
+        }
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "User-Agent con un carácter sobre U+00FF",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "ambienteDelCliente": null,
+        "opcionesDeLlamada": {
+          "cabeceras": {
+            "User-Agent": "mi-erp €"
+          }
+        }
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
       }
     }
   ]

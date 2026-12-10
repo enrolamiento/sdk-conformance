@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Con las etiquetas: scripts/vectors-anteriores.test.mjs compara cada caso de vectors-v1 y vectors-v2.
+          # Con las etiquetas: scripts/vectors-anteriores.test.mjs compara cada caso de vectors-v1, vectors-v2 y vectors-v3.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -23,7 +23,7 @@ jobs:
       - run: npm ci --ignore-scripts
       # Node 22 no recorre un directorio pasado a --test: se le da el patrón de los archivos de prueba. Corre, entre
       # otras: los vectores contra el SDK, los JSON Schema de vectors/schema (Ajv), el corpus de UTF-8 contra
-      # TextDecoder y que ningún caso de vectors-v1 ni de vectors-v2 cambió.
+      # TextDecoder y que ningún caso de vectors-v1, vectors-v2 ni vectors-v3 cambió.
       - run: node --test "scripts/*.test.mjs"
 
   oraculo:

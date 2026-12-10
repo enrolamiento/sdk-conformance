@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "casos": [
     {
       "nombre": "idempotente: red caída y luego 200",
@@ -1683,6 +1683,181 @@
         "datos": {
           "Caf": "�"
         }
+      }
+    },
+    {
+      "nombre": "«sin datos»: 200 vacío, en una operación que declara respuesta",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "«sin datos»: 200 vacío sin Content-Type",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "«sin datos»: 201 vacío",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 201,
+            "cuerpo": ""
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "«sin datos»: 200 con solo blanco de JSON",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": " \t\r\n"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "«sin datos»: 200 con solo un BOM",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpoBase64": "77u/"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "«sin datos»: caf.descargar, 200 vacío, un solo pedido",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": 0
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": ""
+          },
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "{}"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "sinDatos": true
+      }
+    },
+    {
+      "nombre": "200 con el JSON null: el dato null, no «sin datos»",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1"
+        },
+        "respuestas": [
+          {
+            "status": 200,
+            "cabeceras": {
+              "Content-Type": "application/json"
+            },
+            "cuerpo": "null"
+          }
+        ]
+      },
+      "esperado": {
+        "intentos": 1,
+        "datos": null
       }
     }
   ]

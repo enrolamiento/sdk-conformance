@@ -116,6 +116,40 @@ test('los esquemas rechazan una versión desconocida y las claves desconocidas e
     },
     (c) => c.esperado.lanza,
   );
+  // Desde vectors-v4: parametros.json en el formato 2 y reintentos.json en el 3.
+  await rechaza('parametros.json', (d) => {
+    d.version = 1;
+  });
+  await rechaza('reintentos.json', (d) => {
+    d.version = 2;
+  });
+  const conOpciones = (c) => c.entrada.opcionesDelCliente !== undefined;
+  await rechaza('parametros.json', (_, c) => {
+    c.entrada.opcionesDelCliente.timeoutMs = 1;
+  }, conOpciones);
+  await rechaza('parametros.json', (_, c) => {
+    c.entrada.opcionesDelCliente.cabeceras['X-Uno'] = 1;
+  }, conOpciones);
+  await rechaza('parametros.json', (_, c) => {
+    c.esperado.queryCodificada = { a: 1 };
+  }, (c) => c.esperado.envia);
+  await rechaza('parametros.json', (_, c) => {
+    c.esperado.userAgentDelIntegrador = 1;
+  }, (c) => c.esperado.envia);
+  const sinDatos = (c) => c.esperado.sinDatos;
+  for (const cambiar of [
+    (_, c) => {
+      c.esperado.sinDatos = false;
+    },
+    (_, c) => {
+      c.esperado.lanza = 'ErrorDeApi';
+    },
+    (_, c) => {
+      c.esperado.datos = null;
+    },
+  ]) {
+    await rechaza('reintentos.json', cambiar, sinDatos);
+  }
   // El corpus: ni un surrogate ni un code point fuera de Unicode en lo esperado, y ninguna clave de más.
   await rechaza('utf8-corpus.json', (_, c) => {
     c.esperado = [0xd800];
@@ -126,6 +160,22 @@ test('los esquemas rechazan una versión desconocida y las claves desconocidas e
   await rechaza('utf8-corpus.json', (_, c) => {
     c.otra = 1;
   });
+});
+
+test('los esquemas aceptan lo que permiten el formato 2 de parametros.json y el 3 de reintentos.json', async () => {
+  const v = await validadores();
+  const acepta = async (archivo, cambiar, elegir) => {
+    const datos = await alterado(archivo, cambiar, elegir);
+    assert.ok(v.get(archivo)(datos), `${archivo}: ${errores(v.get(archivo))}`);
+  };
+  await acepta('parametros.json', (_, c) => {
+    c.entrada.opcionesDeLlamada = { cabeceras: { 'User-Agent': null } };
+    c.esperado.queryCodificada = {};
+    c.esperado.userAgentDelIntegrador = null;
+  }, (c) => c.esperado.envia);
+  await acepta('reintentos.json', (_, c) => {
+    c.esperado.sinDatos = true;
+  }, (c) => !c.esperado.lanza && !Object.hasOwn(c.esperado, 'datos'));
 });
 
 test('los esquemas aceptan lo que el formato 2 permite', async () => {

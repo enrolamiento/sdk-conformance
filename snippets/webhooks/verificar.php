@@ -21,7 +21,10 @@ function verificar(string $cuerpoCrudo, array $cabeceras, string $secreto, ?int 
     if (!hash_equals($esperada, substr($firma, 7))) {
         return null;
     }
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/D', $fecha)) {
+    // El formato, y cada campo en su rango: sin el 30 de febrero, las 24:00, el segundo 60 ni un desfase de 24 horas.
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/D', $fecha, $m)
+        || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || $m[4] > 23 || $m[5] > 59 || $m[6] > 59
+        || ($m[8] !== 'Z' && ($m[9] > 23 || $m[10] > 59))) {
         return null;
     }
     try {
@@ -32,6 +35,8 @@ function verificar(string $cuerpoCrudo, array $cabeceras, string $secreto, ?int 
     if (abs(($ahoraMs ?? (int) (microtime(true) * 1000)) - $instante) > $toleranciaMs) {
         return null;
     }
-    $evento = json_decode($cuerpoCrudo, true);
+    // La firma cubre los bytes crudos, también un BOM; para leer el JSON se quita uno solo. json_decode rechaza el UTF-8
+    // inválido, un surrogate escapado sin pareja y NaN.
+    $evento = json_decode(str_starts_with($cuerpoCrudo, "\xEF\xBB\xBF") ? substr($cuerpoCrudo, 3) : $cuerpoCrudo, true);
     return is_array($evento) && is_string($evento['evento'] ?? null) ? $evento : null;
 }
