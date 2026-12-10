@@ -17,9 +17,8 @@ diseño y los vectores de conformidad que cada SDK corre en su integración cont
   (`catalog.json`), del que generan su código los SDK que no son el de Node. Ver [El catálogo](#el-catálogo).
 - [`snippets/webhooks/`](snippets/webhooks/): `verificar` de los webhooks en PHP, Python y Java, sin dependencias,
   para quien integra sin SDK. La CI los corre contra `vectors/webhooks.json` con PHP 8.1, Python 3.10 y Java 17
-  (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`). Difieren del SDK de Node solo en entregas bien firmadas
-  que la API no envía: rechazan un cuerpo con BOM, Python y Java rechazan un «30 de febrero» y Python acepta `NaN`
-  en el cuerpo.
+  (`run_vectors.php`, `run_vectors.py` y `RunVectors.java`), y pasan todos sus casos. El de Java devuelve el cuerpo
+  verificado como texto y deja el JSON a Jackson o Gson.
 
 Si usted integra la API, use el SDK de su lenguaje; si no hay uno, le sirven los snippets de los webhooks. El resto
 del repositorio es para quien escribe o mantiene un SDK.
@@ -30,13 +29,13 @@ del repositorio es para quien escribe o mantiene un SDK.
 
    ```sh
    git submodule add https://github.com/enrolamiento/sdk-conformance conformance
-   git -C conformance checkout vectors-v3
+   git -C conformance checkout vectors-v4
    ```
 
    o descargándolos en la CI:
 
    ```sh
-   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v3.tar.gz | tar -xz
+   curl -sSL https://github.com/enrolamiento/sdk-conformance/archive/refs/tags/vectors-v4.tar.gz | tar -xz
    ```
 
 2. Escriba en las pruebas del SDK un ejecutor que lea cada `vectors/*.json` y corra cada caso como se explica abajo.
@@ -53,8 +52,10 @@ si cambia la forma de los casos.
 
 | Archivo | `version` |
 |---|---|
-| `webhooks.json`, `ambiente.json`, `parametros.json` | 1 |
-| `errores.json`, `reintentos.json` | 2 (desde `vectors-v3`) |
+| `webhooks.json`, `ambiente.json` | 1 |
+| `errores.json` | 2 (desde `vectors-v3`) |
+| `parametros.json` | 2 (desde `vectors-v4`) |
+| `reintentos.json` | 3 (desde `vectors-v4`; 2 en `vectors-v3`) |
 
 **El formato 2** agrega dos claves, y nada más cambia:
 
@@ -63,6 +64,15 @@ si cambia la forma de los casos.
   que un texto JSON no puede llevar. Una respuesta trae `cuerpo` o `cuerpoBase64`, nunca las dos ni ninguna. `cuerpo`
   es un texto: el transporte simulado lo entrega codificado en UTF-8.
 - `esperado.datos`, en `reintentos.json`: el valor JSON que devolvió la llamada, si terminó bien (ver abajo).
+
+**El formato 3 de `reintentos.json`** (desde `vectors-v4`) agrega `esperado.sinDatos`: `true` si la llamada terminó
+bien sin datos. Trae `datos`, `sinDatos` o ninguno, nunca dos, y ninguno de los dos junto a `lanza`.
+
+**El formato 2 de `parametros.json`** (desde `vectors-v4`) agrega, todas opcionales:
+
+- `entrada.opcionesDelCliente` y `entrada.opcionesDeLlamada`: `{ "cabeceras": { nombre: texto o null } }`, las
+  `cabeceras` del cliente y de la llamada, y nada más;
+- `esperado.queryCodificada` y `esperado.userAgentDelIntegrador` (ver [abajo](#ambientejson-y-parametrosjson)).
 
 **Su ejecutor rechaza lo que no conoce.** Antes de correr un archivo, el ejecutor de un SDK comprueba su `version`, y
 falla si no la conoce. Y en cada caso falla ante cualquier clave que no conoce, en `entrada`, en `esperado` y en cada
@@ -77,6 +87,11 @@ En todos los archivos:
 - `entrada.operacion` es el `operationId` del contrato. `entrada.metodo` es el método en el SDK de Node
   (`caf.descargar`); el de su SDK sale de `x-sdk-group` y `x-sdk-name` (decisión 1 de la guía).
 - `entrada.params` son los parámetros de la llamada, con los nombres del contrato.
+- Los nombres son los del catálogo y los de Node: `params` con los nombres del contrato, un parámetro de cabecera
+  por su clave de `enCabecera` (`consultarSii`). Si su SDK nombra algo de otra forma, su ejecutor lo traduce (decisión
+  12 de la guía).
+- Un `null` en `params` o en `cabeceras` es el `null` del JSON; en un lenguaje sin `undefined`, es su nulo (`None` en
+  Python). Qué significa: [«Ausente y nulo»](GUIDELINES.md#ausente-y-nulo).
 - Las credenciales del cliente dan lo mismo: use cualquier par fijo (por ejemplo `11111111-1` y
   `apikey-de-prueba`), nunca el entorno.
 - Los nombres de clase de `error` y `lanza` son los de la decisión 5 de la guía.
@@ -87,7 +102,8 @@ En todos los archivos:
 
 - **Entrada**: `cuerpoBase64` (los bytes exactos del cuerpo), `cabeceras`, `secreto`, `ahora` (el reloj, en
   milisegundos desde 1970) y, a veces, `toleranciaMs`; si no viene, use la de omisión (300000).
-- **Qué hacer**: llame a `verificar` con el cuerpo decodificado, las cabeceras y esas opciones.
+- **Qué hacer**: llame a `verificar` con los bytes de `cuerpoBase64` (no los convierta a texto antes: un caso trae
+  bytes que no son UTF-8 válido), las cabeceras y esas opciones. `ahora` cambia de un caso a otro.
 - **Esperado**: con `valido: true`, `verificar` devuelve un evento igual a `evento`. Con `valido: false`, lanza
   `ErrorDeFirma` (`error`).
 - En los casos válidos, `firmar(cuerpo, secreto, X-Enrolamiento-Fecha)` reproduce las mismas cabeceras (compare
@@ -95,22 +111,28 @@ En todos los archivos:
 
 ### `ambiente.json` y `parametros.json`
 
-- **Entrada**: `operacion`, `params` y `ambienteDelCliente` (`null`: el cliente se crea sin `ambiente`).
-- **Qué hacer**: cree el cliente con ese `ambiente` y un transporte simulado que responda `200` con `{}`; llame al
-  método con `params`.
+- **Entrada**: `operacion`, `params` y `ambienteDelCliente` (`null`: el cliente se crea sin `ambiente`). En
+  `parametros.json` (formato 2), a veces `opcionesDelCliente` y `opcionesDeLlamada`, con `cabeceras`.
+- **Qué hacer**: cree el cliente con ese `ambiente` (y esas `cabeceras`, si vienen) y un transporte simulado que
+  responda `200` con `{}`; llame al método con `params` (y las `cabeceras` de la llamada, si vienen).
 - **Esperado con `envia: true`**: hubo exactamente un pedido, con:
   - `metodoHttp`;
   - `ruta`, ya codificada;
   - `query`, como mapa de textos (el orden no importa);
   - `cuerpo`, el JSON enviado, o `null` si no hubo cuerpo;
-  - `cabeceras`, si viene: las cabeceras `X-` que salen de los parámetros, con el nombre en minúsculas. Las demás
-    cabeceras del pedido no se comparan.
+  - `cabeceras`, si viene: las cabeceras `X-` del pedido, con el nombre en minúsculas. Si no viene, el pedido no
+    lleva ninguna. Las demás cabeceras del pedido no se comparan, salvo el `User-Agent` (abajo);
+  - `queryCodificada`, si viene (formato 2): la query tal como va en la URL, sin decodificar, de nombre a valor
+    (`{"mensaje": "a+b%2B"}`); el orden no importa. Parta la query en `&` y cada par en el primer `=`;
+  - `userAgentDelIntegrador`, si viene (formato 2): lo que va detrás del `User-Agent` del SDK. El `User-Agent` del
+    pedido tiene que ser `enrolamiento-<lenguaje>/<VERSION>`, un espacio y ese texto; con `null`, exactamente
+    `enrolamiento-<lenguaje>/<VERSION>`.
 - **Esperado con `envia: false`**: no hubo ningún pedido y el SDK lanzó `error`.
 - **`sugerencia`** viene en todo caso de clave desconocida (decisión 3):
   - un texto: el mensaje propone esa clave como la que se quiso escribir;
   - `null`: el mensaje no propone ninguna clave.
 - **Mensajes**: en todo caso con error, el mensaje no contiene como palabra ningún valor de texto de `params` de 4
-  caracteres o más (decisión 6).
+  caracteres o más (decisión 6), ni, desde `vectors-v4`, de las `cabeceras` de las opciones.
 
 ### `errores.json`
 
@@ -138,7 +160,9 @@ En todos los archivos:
   - `lanza`: la clase del error final; si no viene, la llamada terminó bien;
   - `datos` (formato 2, solo en algunos casos que terminan bien): el valor que devolvió la llamada, comparado como
     JSON: el orden de las claves no importa. Si no viene, los datos no se comparan. Puede traer U+FFFD y U+FEFF
-    escritos tal cual en el archivo.
+    escritos tal cual en el archivo;
+  - `sinDatos` (formato 3): la llamada devolvió el «sin datos» del lenguaje (`undefined` en Node, `None` en Python,
+    `null` en PHP y .NET), no un error, aunque la operación declare un tipo de respuesta.
 - **Esperas**: no son parte de lo esperado. Corra estos casos con el reloj o la espera del SDK sustituidos, para que
   no esperen de verdad. El generador lo hace en Node con las esperas en 0 y el azar fijo.
 
@@ -172,8 +196,8 @@ npm test            # comprueba que lo guardado es lo que genera el SDK, los esq
 - la validación de cada archivo con su esquema de [`vectors/schema/`](vectors/schema/), con Ajv (fijado en
   `package.json`);
 - el corpus de UTF-8 contra `TextDecoder` de Node;
-- que todo caso de `vectors-v1` y de `vectors-v2` sigue idéntico, con el mismo nombre (lee las etiquetas con
-  `git show`: el checkout necesita las etiquetas).
+- que todo caso de `vectors-v1`, `vectors-v2` y `vectors-v3` sigue idéntico, con el mismo nombre (lee las etiquetas
+  con `git show`: el checkout necesita las etiquetas).
 
 El corpus no lo escribe el SDK de Node, sino el oráculo, con Python 3.10 o posterior:
 
@@ -435,6 +459,7 @@ Las publicadas:
 | `catalog-v1` | El catálogo con `formato` 1. |
 | `vectors-v2` | Generados con Node 0.7.0. Agrega los casos de la [decisión 5](GUIDELINES.md#5-errores): un 2xx que no es JSON es un error y nunca se reintenta, y el HTML nunca queda en `mensaje`. Ningún caso de `vectors-v1` cambia. |
 | `catalog-v1.1` | `tipo` en cada enum, y errores para lo que el catálogo perdería en silencio. Con el contrato 1.19.0, el catálogo es el de `catalog-v1` más `tipo`. |
+| `vectors-v4` | Sin publicar todavía: se etiqueta cuando el SDK de Node que los genera pasa todos. Fija las seis conductas en que los SDK publicados diferían: en los webhooks, la firma sobre los bytes crudos con BOM, lo mal formado rechazado (U1 y U3 no se aplican) y la fecha del calendario ([decisión 7](GUIDELINES.md#7-webhooks)); el `User-Agent` del integrador detrás del del SDK ([decisión 11](GUIDELINES.md#11-versión-del-contrato)); la query y la ruta comparadas codificadas, y `null` como ausente en la query y en las cabeceras ([decisión 3](GUIDELINES.md#ausente-y-nulo)); los nombres de los vectores, que traduce cada ejecutor ([decisión 12](GUIDELINES.md#12-conformidad)); y «sin datos» en toda operación ([decisión 5](GUIDELINES.md#un-2xx-que-no-es-json)). Trae el formato 2 de `parametros.json` y el 3 de `reintentos.json`. Ningún caso de `vectors-v3` cambia. |
 | `vectors-v3` | Generados con Node 0.8.0. Agrega las reglas U1 a U5 de [«Unicode mal formado»](GUIDELINES.md#unicode-mal-formado): un U+FFFD por subparte maximal de UTF-8 inválido, un surrogate escapado sin pareja leído como U+FFFD, `NaN` que no es JSON y la clave repetida en la que gana la última. Trae el formato 2 de `errores.json` y `reintentos.json` (`cuerpoBase64`, `datos`), los esquemas de `vectors/schema/` y el corpus `vectors/utf8-corpus.json`. Ningún caso de `vectors-v2` cambia. |
 
 ## Compatibilidad

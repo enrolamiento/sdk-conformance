@@ -7,6 +7,7 @@
 // El SDK se carga desde la ruta de ENROLAMIENTO_SDK (un checkout con `dist/` compilado) o, si no está definida,
 // desde node_modules/enrolamiento. La generación es determinista: secretos, fechas y relojes fijos, sin azar ni red.
 
+import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -28,9 +29,9 @@ const TIMEOUT_DEL_INTENTO_MS = 65000;
 export const VERSIONES = {
   'webhooks.json': 1,
   'ambiente.json': 1,
-  'parametros.json': 1,
+  'parametros.json': 2,
   'errores.json': 2,
-  'reintentos.json': 2,
+  'reintentos.json': 3,
 };
 
 /**
@@ -142,7 +143,7 @@ function jerarquia(error) {
  * Llama a `operacion` con un cliente cuyo `fetch` es una secuencia de respuestas simuladas. Devuelve los pedidos
  * que llegaron a la red y el error que lanzó el SDK, si lanzó.
  */
-async function ejecutar(contexto, { operacion, params, ambienteDelCliente = null, opcionesDelCliente = {}, respuestas = [] }) {
+async function ejecutar(contexto, { operacion, params, ambienteDelCliente = null, opcionesDelCliente = {}, opcionesDeLlamada, respuestas = [] }) {
   const { sdk, metodos } = contexto;
   const ruta = metodos[operacion];
   if (ruta === undefined) throw new Error(`El SDK no tiene la operación ${operacion}`);
@@ -166,7 +167,7 @@ async function ejecutar(contexto, { operacion, params, ambienteDelCliente = null
   let resultado;
   await conEsperasInstantaneas(async () => {
     try {
-      resultado = await metodo(params);
+      resultado = await (opcionesDeLlamada === undefined ? metodo(params) : metodo(params, opcionesDeLlamada));
     } catch (e) {
       error = e;
     }
@@ -188,8 +189,27 @@ function comprobarMensaje(operacion, params, error) {
   }
 }
 
-/** Lo que el SDK envió en un pedido, sin las cabeceras propias (Accept, User-Agent, Authorization, Content-Type). */
-function describirPedido(pedido) {
+/**
+ * La query tal como va en la URL, sin decodificar: nombre → valor codificado (desde `vectors-v4`, GUIDELINES §3,
+ * «Cómo viajan los parámetros»). Los nombres de la query del contrato son ASCII sin nada que codificar.
+ */
+export function queryCodificada(url) {
+  const pares = url.search === '' ? [] : url.search.slice(1).split('&');
+  const resultado = {};
+  for (const par of pares) {
+    const igual = par.indexOf('=');
+    const nombre = igual === -1 ? par : par.slice(0, igual);
+    if (Object.hasOwn(resultado, nombre)) throw new Error(`la query repite ${nombre}`);
+    resultado[nombre] = igual === -1 ? '' : par.slice(igual + 1);
+  }
+  return resultado;
+}
+
+/**
+ * Lo que el SDK envió en un pedido, sin las cabeceras propias (Accept, User-Agent, Authorization, Content-Type).
+ * `codificada` agrega la query sin decodificar; `version`, lo que va detrás del User-Agent del SDK.
+ */
+function describirPedido(pedido, { codificada = false, version } = {}) {
   const url = new URL(pedido.url);
   const esperado = {
     envia: true,
@@ -201,6 +221,14 @@ function describirPedido(pedido) {
   const cabeceras = {};
   for (const [nombre, valor] of pedido.cabeceras) if (nombre.startsWith('x-')) cabeceras[nombre] = valor;
   if (Object.keys(cabeceras).length > 0) esperado.cabeceras = cabeceras;
+  if (codificada) esperado.queryCodificada = queryCodificada(url);
+  if (version !== undefined) {
+    const userAgent = pedido.cabeceras.get('user-agent');
+    const propio = `enrolamiento-node/${version}`;
+    if (userAgent === propio) esperado.userAgentDelIntegrador = null;
+    else if (userAgent.startsWith(`${propio} `)) esperado.userAgentDelIntegrador = userAgent.slice(propio.length + 1);
+    else throw new Error(`el User-Agent no empieza con el del SDK: ${userAgent}`);
+  }
   return esperado;
 }
 
@@ -210,16 +238,40 @@ const RESPUESTA_OK = { status: 200, cabeceras: { 'Content-Type': 'application/js
 async function casosDeEnvio(contexto, definiciones) {
   const casos = [];
   for (const definicion of definiciones) {
-    comprobarClaves(definicion.nombre, definicion, ['nombre', 'operacion', 'params', 'ambienteDelCliente']);
-    const { nombre, operacion, params, ambienteDelCliente = null } = definicion;
-    const { pedidos, error, metodo } = await ejecutar(contexto, { operacion, params, ambienteDelCliente, respuestas: [RESPUESTA_OK] });
+    comprobarClaves(definicion.nombre, definicion, [
+      'nombre',
+      'operacion',
+      'params',
+      'ambienteDelCliente',
+      'opcionesDelCliente',
+      'opcionesDeLlamada',
+      'codificada',
+    ]);
+    const { nombre, operacion, params, ambienteDelCliente = null, opcionesDelCliente, opcionesDeLlamada, codificada = false } = definicion;
+    // Desde vectors-v4 (formato 2 de parametros.json): `cabeceras` del cliente y de la llamada, y nada más.
+    for (const [donde, opciones] of [['opcionesDelCliente', opcionesDelCliente], ['opcionesDeLlamada', opcionesDeLlamada]]) {
+      if (opciones !== undefined) comprobarClaves(`${nombre}, ${donde}`, opciones, ['cabeceras']);
+    }
+    const { pedidos, error, metodo } = await ejecutar(contexto, {
+      operacion,
+      params,
+      ambienteDelCliente,
+      opcionesDelCliente,
+      opcionesDeLlamada,
+      respuestas: [RESPUESTA_OK],
+    });
     const entrada = { operacion, metodo, params, ambienteDelCliente };
+    if (opcionesDelCliente !== undefined) entrada.opcionesDelCliente = opcionesDelCliente;
+    if (opcionesDeLlamada !== undefined) entrada.opcionesDeLlamada = opcionesDeLlamada;
+    const conCabeceras = opcionesDelCliente !== undefined || opcionesDeLlamada !== undefined;
     let esperado;
     if (error === null) {
-      esperado = describirPedido(pedidos[0]);
+      esperado = describirPedido(pedidos[0], { codificada, version: conCabeceras ? contexto.sdk.VERSION : undefined });
     } else {
       if (pedidos.length > 0) throw new Error(`${nombre}: lanzó después de enviar`);
       comprobarMensaje(operacion, params, error);
+      // Desde vectors-v4: tampoco repite el valor de una de las `cabeceras` (un token de un proxy, por ejemplo).
+      for (const opciones of [opcionesDelCliente, opcionesDeLlamada]) comprobarMensaje(operacion, opciones?.cabeceras ?? {}, error);
       esperado = { envia: false, error: error.name };
       // En una clave desconocida, `sugerencia` siempre va: la clave propuesta, o null si el mensaje no propone ninguna.
       if (/la operación no recibe /.test(error.message)) {
@@ -283,11 +335,28 @@ function definicionesDeAmbiente() {
       operacion: 'certificaciones_v1_consultar',
       params: { rut: RUT, ambiente: 0 },
     },
+    // Desde vectors-v4 (GUIDELINES §3, «Ausente y nulo»): un `ambiente` nulo es un ambiente ausente, no un valor
+    // inválido. Toma el del cliente o, sin él, falta. Nunca sale un pedido sin ambiente.
+    { nombre: 'ambiente null en la llamada toma el del cliente', operacion: 'caf_v1_listar', params: { ...CAF, ambiente: null }, ambienteDelCliente: 1 },
+    { nombre: 'ambiente null en la llamada, sin ambiente en el cliente', operacion: 'caf_v1_listar', params: { ...CAF, ambiente: null } },
+    {
+      nombre: 'ambiente null en la ruta toma el del cliente',
+      operacion: 'empresas_v1_permisos',
+      params: { rutEmpresa: RUT, rutUsuario: RUT, ...CERTIFICADO, ambiente: null },
+      ambienteDelCliente: 0,
+    },
+    {
+      nombre: 'caf.descargar con ambiente null y sin ambiente en el cliente',
+      operacion: 'caf_v1_descargar',
+      params: { ...CAF, cantidad: 10, ambiente: null },
+    },
+    { nombre: 'operación sin ambiente rechaza un ambiente null', operacion: 'certificaciones_v1_consultar', params: { rut: RUT, ambiente: null } },
   ];
 }
 
 function definicionesDeParametros() {
   const listar = (extra) => ({ ...CAF, ambiente: 0, ...extra });
+  const anular = (extra) => ({ rut: RUT, tipoDocumento: 33, folioInicial: 1, folioFinal: 10, ambiente: 0, ...CERTIFICADO, ...extra });
   return [
     { nombre: 'todas las claves conocidas', operacion: 'caf_v1_listar', params: listar({}) },
     {
@@ -327,6 +396,80 @@ function definicionesDeParametros() {
     { nombre: 'parámetro de ruta ".."', operacion: 'certificaciones_v1_consultar', params: { rut: '..' } },
     { nombre: 'parámetro de ruta con caracteres reservados', operacion: 'respaldos_v1_consultar', params: { id: 'a/b?c' } },
     { nombre: 'operación sin parámetros', operacion: 'certificaciones_v1_stats', params: {} },
+    // Desde vectors-v4 (formato 2, GUIDELINES §3, «Cómo viajan los parámetros»): con `queryCodificada`, la query tal
+    // como va en la URL, sin decodificar. La ruta ya se comparaba codificada.
+    ...[
+      {
+        nombre: 'query: un booleano true y un entero',
+        operacion: 'caf_v1_descargar',
+        params: listar({ cantidad: 10, descargarCafAntiguos: true, ultimoFolio: 100 }),
+      },
+      { nombre: 'query: un booleano false', operacion: 'caf_v1_descargar', params: listar({ cantidad: 10, descargarCafAntiguos: false }) },
+      { nombre: 'query: el entero 0', operacion: 'caf_v1_descargar', params: listar({ cantidad: 10, ultimoFolio: 0 }) },
+      {
+        nombre: 'query: un texto con lo que se codifica',
+        operacion: 'caf_v1_anulacion_masiva_anular',
+        params: anular({ mensaje: "a b+c~*'()!&=/?#%ñ€😀" }),
+      },
+      { nombre: 'query: lo que no se codifica', operacion: 'caf_v1_anulacion_masiva_anular', params: anular({ mensaje: 'AZaz09-_.*' }) },
+      { nombre: 'query: un texto vacío va con el signo igual', operacion: 'caf_v1_anulacion_masiva_anular', params: anular({ mensaje: '' }) },
+      {
+        nombre: 'query: un correo con + y @',
+        operacion: 'certificaciones_v1_actualizar_casillas_intercambio',
+        params: { rut: RUT, ambiente: 0, ...CERTIFICADO, correoContactoEmpresa: 'dte+caf@ejemplo.cl' },
+      },
+      { nombre: 'query: la query fija, codificada', operacion: 'respaldos_v1_descargar', params: { id: 'respaldo-de-prueba' } },
+      { nombre: "ruta: lo que no se codifica, con !'()*~", operacion: 'respaldos_v1_consultar', params: { id: "AZaz09-_.!~*'()" } },
+      { nombre: 'ruta: el espacio, +, %, ñ, € y 😀 se codifican', operacion: 'respaldos_v1_consultar', params: { id: 'a b+c%ñ€😀' } },
+      // Ausente y nulo: null en la query y en una cabecera es un parámetro ausente; en el cuerpo, un null de JSON.
+      {
+        nombre: 'null en la query es un parámetro ausente',
+        operacion: 'caf_v1_descargar',
+        params: listar({ cantidad: 10, descargarCafAntiguos: null, ultimoFolio: null }),
+      },
+      { nombre: 'null en un parámetro de cabecera es ausente', operacion: 'caf_v1_descargar', params: listar({ cantidad: 10, consultarSii: null }) },
+      {
+        nombre: 'null en el cuerpo va como null',
+        operacion: 'portabilidad_v1_sesiones',
+        params: { rut: RUT, referencia_externa: null, url_retorno: 'https://ejemplo.cl/volver' },
+      },
+      {
+        nombre: 'null en las cabeceras de la llamada es una cabecera ausente',
+        operacion: 'certificaciones_v1_consultar',
+        params: { rut: RUT },
+        opcionesDeLlamada: { cabeceras: { 'X-Traza': null } },
+      },
+    ].map((definicion) => ({ ...definicion, codificada: true })),
+    { nombre: 'null en un parámetro de ruta: falta', operacion: 'certificaciones_v1_consultar', params: { rut: null } },
+    { nombre: 'clave desconocida con null', operacion: 'caf_v1_listar', params: listar({ desconocida: null }) },
+    { nombre: 'mayúsculas distintas con null (Ambiente)', operacion: 'caf_v1_listar', params: { ...CAF, ambiente: 0, Ambiente: null } },
+    // Desde vectors-v4 (formato 2, GUIDELINES §11): el User-Agent de `cabeceras` va detrás del del SDK, separado por un
+    // espacio (`userAgentDelIntegrador`); nunca lo reemplaza. Un valor que no va en una cabecera no sale.
+    ...[
+      { nombre: 'User-Agent del cliente: va detrás del del SDK', opcionesDelCliente: { cabeceras: { 'User-Agent': 'mi-erp/2.3' } } },
+      {
+        nombre: 'User-Agent de la llamada, con el nombre en minúsculas',
+        opcionesDeLlamada: { cabeceras: { 'user-agent': 'mi-erp/2.3 (soporte@ejemplo.cl)' } },
+      },
+      {
+        nombre: 'User-Agent de la llamada gana al del cliente',
+        opcionesDelCliente: { cabeceras: { 'User-Agent': 'cliente/1.0' } },
+        opcionesDeLlamada: { cabeceras: { 'USER-AGENT': 'llamada/2.0' } },
+      },
+      { nombre: 'User-Agent sin el blanco de los extremos', opcionesDelCliente: { cabeceras: { 'User-Agent': ' \t mi-erp/2.3 \t' } } },
+      { nombre: 'User-Agent vacío no agrega nada', opcionesDelCliente: { cabeceras: { 'User-Agent': '' } } },
+      { nombre: 'User-Agent de solo espacios no agrega nada', opcionesDeLlamada: { cabeceras: { 'User-Agent': '   ' } } },
+      {
+        nombre: 'User-Agent null en la llamada: queda el del cliente',
+        opcionesDelCliente: { cabeceras: { 'User-Agent': 'mi-erp/2.3' } },
+        opcionesDeLlamada: { cabeceras: { 'User-Agent': null } },
+      },
+      { nombre: 'User-Agent con CR LF', opcionesDelCliente: { cabeceras: { 'User-Agent': 'mi-erp/2.3\r\nX-Inyectada: 1' } } },
+      { nombre: 'User-Agent con LF en la llamada', opcionesDeLlamada: { cabeceras: { 'User-Agent': 'mi-erp\n2.3' } } },
+      { nombre: 'User-Agent con NUL', opcionesDelCliente: { cabeceras: { 'User-Agent': 'mi-erp\u00002.3' } } },
+      { nombre: 'User-Agent con DEL', opcionesDelCliente: { cabeceras: { 'User-Agent': 'mi-erp\u007f2.3' } } },
+      { nombre: 'User-Agent con un carácter sobre U+00FF', opcionesDeLlamada: { cabeceras: { 'User-Agent': 'mi-erp €' } } },
+    ].map((definicion) => ({ operacion: 'certificaciones_v1_consultar', params: { rut: RUT }, ...definicion })),
   ];
 }
 
@@ -717,6 +860,20 @@ function definicionesDeReintentos() {
       conDatos: true,
       respuestas: [json200('{"Caf":"\\udfff"}'), ok],
     },
+    // Desde vectors-v4 (formato 3, GUIDELINES §5): `sinDatos`, el «sin datos» del lenguaje, en toda operación, también
+    // en las que declaran un tipo de respuesta: no es un error. El JSON `null` es un dato, no «sin datos».
+    { nombre: '«sin datos»: 200 vacío, en una operación que declara respuesta', ...consultar, sinDatos: true, respuestas: [json200('')] },
+    { nombre: '«sin datos»: 200 vacío sin Content-Type', ...consultar, sinDatos: true, respuestas: [{ status: 200, cuerpo: '' }] },
+    { nombre: '«sin datos»: 201 vacío', ...consultar, sinDatos: true, respuestas: [{ status: 201, cuerpo: '' }] },
+    { nombre: '«sin datos»: 200 con solo blanco de JSON', ...listar, sinDatos: true, respuestas: [json200(' \t\r\n')] },
+    { nombre: '«sin datos»: 200 con solo un BOM', ...listar, sinDatos: true, respuestas: [json200Bytes(hex('EF BB BF'))] },
+    {
+      nombre: '«sin datos»: caf.descargar, 200 vacío, un solo pedido',
+      ...descargar,
+      sinDatos: true,
+      respuestas: [json200(''), ok],
+    },
+    { nombre: '200 con el JSON null: el dato null, no «sin datos»', ...consultar, conDatos: true, respuestas: [json200('null')] },
   ];
 }
 
@@ -724,8 +881,8 @@ function definicionesDeReintentos() {
 export async function casosDeReintentos(contexto, definiciones = definicionesDeReintentos()) {
   const casos = [];
   for (const definicion of definiciones) {
-    comprobarClaves(definicion.nombre, definicion, ['nombre', 'operacion', 'params', 'opcionesDelCliente', 'respuestas', 'conDatos']);
-    const { nombre, operacion, params, opcionesDelCliente, respuestas, conDatos = false } = definicion;
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'operacion', 'params', 'opcionesDelCliente', 'respuestas', 'conDatos', 'sinDatos']);
+    const { nombre, operacion, params, opcionesDelCliente, respuestas, conDatos = false, sinDatos = false } = definicion;
     for (const respuesta of respuestas) comprobarRespuesta(nombre, respuesta);
     const { pedidos, error, resultado, metodo } = await ejecutar(contexto, { operacion, params, opcionesDelCliente, respuestas });
     const entrada = { operacion, metodo, params };
@@ -739,6 +896,11 @@ export async function casosDeReintentos(contexto, definiciones = definicionesDeR
       if (error !== null || resultado === undefined) throw new Error(`${nombre}: pide datos, pero la llamada no los devolvió`);
       esperado.datos = resultado;
     }
+    // `sinDatos` (formato 3, desde vectors-v4): la llamada terminó bien y no devolvió datos (GUIDELINES §5).
+    if (sinDatos) {
+      if (error !== null || resultado !== undefined) throw new Error(`${nombre}: pide «sin datos», pero la llamada no terminó así`);
+      esperado.sinDatos = true;
+    }
     casos.push({ nombre, entrada, esperado });
   }
   return casos;
@@ -746,10 +908,6 @@ export async function casosDeReintentos(contexto, definiciones = definicionesDeR
 
 /** `ahora` de los webhooks: 2026-11-30T12:00:00Z, en milisegundos desde 1970. */
 const AHORA = Date.parse('2026-11-30T12:00:00Z');
-
-function base64(texto) {
-  return Buffer.from(texto, 'utf8').toString('base64');
-}
 
 async function casosDeWebhooks({ sdk }) {
   const { webhooks } = sdk;
@@ -775,6 +933,19 @@ async function casosDeWebhooks({ sdk }) {
   const desconocido = JSON.stringify({ evento: 'evento.futuro', id: 'entrega-de-prueba-4', fecha });
   const desplazada = (segundos) => new Date(AHORA + segundos * 1000).toISOString();
   const firmadas = (cuerpo, secreto = SECRETO, f = fecha) => webhooks.firmar(cuerpo, secreto, f);
+  /** Firmadas sobre bytes, sin pasar por `firmar` (que recibe un texto): el HMAC de `fecha.` y los bytes. */
+  const firmadasBytes = (bytes, f = fecha) => ({
+    'X-Enrolamiento-Fecha': f,
+    'X-Enrolamiento-Firma': `sha256=${createHmac('sha256', Buffer.from(SECRETO, 'utf8')).update(`${f}.`, 'utf8').update(bytes).digest('hex')}`,
+  });
+  const prueba = (extra = '') => `{"evento":"prueba","id":"entrega-de-prueba-5","fecha":"${fecha}"${extra}}`;
+  const deEvento = prueba();
+  const conBom = `\uFEFF${deEvento}`;
+  /**
+   * Una fecha fuera del calendario, firmada, con el reloj en el instante al que la correría `Date.parse` (o uno
+   * cercano): solo la regla del calendario la rechaza, no la ventana.
+   */
+  const conFecha = (nombre, f, ahora) => ({ nombre, cuerpo: deEvento, cabeceras: firmadas(deEvento, SECRETO, f), ahora: Date.parse(ahora) });
 
   const definiciones = [
     { nombre: 'firma válida', cuerpo: finalizada, cabeceras: firmadas(finalizada) },
@@ -809,14 +980,79 @@ async function casosDeWebhooks({ sdk }) {
     { nombre: 'cuerpo con caracteres fuera de ASCII', cuerpo: conTildes, cabeceras: firmadas(conTildes) },
     { nombre: 'evento desconocido se devuelve igual', cuerpo: desconocido, cabeceras: firmadas(desconocido) },
     { nombre: 'firmado pero no es un evento', cuerpo: '[1,2,3]', cabeceras: firmadas('[1,2,3]') },
+    // Desde vectors-v4 (GUIDELINES §7, «El cuerpo»): la firma cubre los bytes crudos, BOM incluido; verificada, el
+    // cuerpo se lee en UTF-8 estricto, sin un BOM inicial, y con U5. Un byte inválido no es un evento.
+    { nombre: 'cuerpo con BOM, firmado con el BOM', cuerpo: conBom, cabeceras: firmadas(conBom) },
+    { nombre: 'cuerpo con BOM, firmado sin el BOM', cuerpo: conBom, cabeceras: firmadas(deEvento) },
+    { nombre: 'cuerpo sin BOM, firmado con el BOM', cuerpo: deEvento, cabeceras: firmadas(conBom) },
+    { nombre: 'cuerpo con dos BOM: no es JSON', cuerpo: `\uFEFF${conBom}`, cabeceras: firmadas(`\uFEFF${conBom}`) },
+    { nombre: 'cuerpo con blanco antes del BOM: no es JSON', cuerpo: ` ${conBom}`, cabeceras: firmadas(` ${conBom}`) },
+    ...[
+      ['un byte 80 suelto', hex('80')],
+      ['un € cortado (E2 82)', hex('E2 82')],
+      ['un surrogate codificado (ED A0 80)', hex('ED A0 80')],
+      ['un BOM cortado (EF BB)', hex('EF BB')],
+    ].map(([caso, bytes]) => {
+      const cuerpo = Buffer.concat([Buffer.from('{"evento":"prueba","nota":"x', 'utf8'), bytes, Buffer.from('y"}', 'utf8')]);
+      return { nombre: `cuerpo firmado con UTF-8 inválido: ${caso}`, cuerpoBytes: cuerpo, cabeceras: firmadasBytes(cuerpo) };
+    }),
+    // U1 y U3 no se aplican a un webhook: lo mal formado se rechaza, no se repara. Un surrogate escapado sin pareja,
+    // en cualquier parte del texto (también en una clave repetida que pierde), no es un evento.
+    ...[
+      ['un alto suelto en un texto', prueba(',"nota":"a\\ud800b"')],
+      ['un bajo suelto en un texto', prueba(',"nota":"a\\udc00b"')],
+      ['un par invertido', prueba(',"nota":"\\udc00\\ud800"')],
+      ['un alto al final de un texto', prueba(',"nota":"ab\\ud800"')],
+      ['un alto seguido de la barra escapada y udc00', prueba(',"nota":"\\ud800\\\\udc00"')],
+      ['un surrogate suelto en una clave', prueba(',"\\ud800":1')],
+      ['un surrogate suelto en evento', '{"evento":"prueba\\udfff"}'],
+      ['un surrogate suelto en una clave repetida que pierde', prueba(',"a":"\\ud800","a":"x"')],
+    ].map(([caso, cuerpo]) => ({ nombre: `mal formado: ${caso}`, cuerpo, cabeceras: firmadas(cuerpo) })),
+    ...[
+      ['un par de surrogates escapado es su carácter', prueba(',"nota":"\\ud83d\\ude00 \\uD83D\\uDE00"')],
+      ['la barra escapada es el texto literal \\ud800', prueba(',"nota":"\\\\ud800","\\\\udc00":1')],
+    ].map(([caso, cuerpo]) => ({ nombre: `bien formado: ${caso}`, cuerpo, cabeceras: firmadas(cuerpo) })),
+    { nombre: 'U5: NaN en el cuerpo no es JSON', cuerpo: prueba(',"n":NaN'), cabeceras: firmadas(prueba(',"n":NaN')) },
+    { nombre: 'U5: Infinity en el cuerpo no es JSON', cuerpo: prueba(',"n":Infinity'), cabeceras: firmadas(prueba(',"n":Infinity')) },
+    {
+      nombre: 'U5: con evento repetido gana el último',
+      cuerpo: '{"evento":"certificacion.finalizada","evento":"prueba"}',
+      cabeceras: firmadas('{"evento":"certificacion.finalizada","evento":"prueba"}'),
+    },
+    {
+      nombre: 'U5: con una clave repetida gana la última, entera',
+      cuerpo: prueba(',"a":{"b":1},"a":{"c":2}'),
+      cabeceras: firmadas(prueba(',"a":{"b":1},"a":{"c":2}')),
+    },
+    // Desde vectors-v4 (GUIDELINES §7, «La fecha»): una fecha fuera del calendario es una firma mal formada, aunque
+    // `Date.parse` de JavaScript la corra a otra que cae en la ventana.
+    conFecha('fecha: el 30 de febrero', '2026-02-30T12:00:00Z', '2026-03-02T12:00:00Z'),
+    conFecha('fecha: el 29 de febrero de un año que no es bisiesto', '2026-02-29T12:00:00Z', '2026-03-01T12:00:00Z'),
+    conFecha('fecha: el 29 de febrero de 2100, que no es bisiesto', '2100-02-29T12:00:00Z', '2100-03-01T12:00:00Z'),
+    conFecha('fecha: el 31 de noviembre', '2026-11-31T12:00:00Z', '2026-12-01T12:00:00Z'),
+    conFecha('fecha: el día 0', '2026-12-00T12:00:00Z', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: el mes 0', '2026-00-10T12:00:00Z', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: el mes 13', '2026-13-01T12:00:00Z', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: las 24:00', '2026-11-30T24:00:00Z', '2026-12-01T00:00:00Z'),
+    conFecha('fecha: el minuto 60', '2026-11-30T11:60:00Z', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: el segundo 60', '2026-11-30T11:59:60Z', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: un desfase de 24 horas', '2026-12-01T12:00:00+24:00', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: un desfase con el minuto 60', '2026-11-30T13:00:00+00:60', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: el 29 de febrero de un año bisiesto', '2028-02-29T12:00:00Z', '2028-02-29T12:00:00Z'),
+    conFecha('fecha: el 29 de febrero de 2000, que es bisiesto', '2000-02-29T12:00:00Z', '2000-02-29T12:00:00Z'),
+    conFecha('fecha: un desfase de +23:59', '2026-12-01T11:59:00+23:59', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: un desfase de -23:59', '2026-11-29T12:01:00-23:59', '2026-11-30T12:00:00Z'),
+    conFecha('fecha: 23:59:59 con fracción', '2026-11-30T23:59:59.999Z', '2026-11-30T23:59:59.999Z'),
   ];
 
   return definiciones.map((definicion) => {
-    comprobarClaves(definicion.nombre, definicion, ['nombre', 'cuerpo', 'cabeceras', 'toleranciaMs']);
-    const { nombre, cuerpo, cabeceras, toleranciaMs } = definicion;
-    const entrada = { cuerpoBase64: base64(cuerpo), cabeceras, secreto: SECRETO, ahora: AHORA };
+    comprobarClaves(definicion.nombre, definicion, ['nombre', 'cuerpo', 'cuerpoBytes', 'cabeceras', 'toleranciaMs', 'ahora']);
+    const { nombre, cuerpo, cuerpoBytes, cabeceras, toleranciaMs, ahora = AHORA } = definicion;
+    if ((cuerpo === undefined) === (cuerpoBytes === undefined)) throw new Error(`${nombre}: cuerpo o cuerpoBytes, uno de los dos`);
+    const bytes = cuerpoBytes ?? Buffer.from(cuerpo, 'utf8');
+    const entrada = { cuerpoBase64: bytes.toString('base64'), cabeceras, secreto: SECRETO, ahora };
     if (toleranciaMs !== undefined) entrada.toleranciaMs = toleranciaMs;
-    const opciones = { secreto: SECRETO, ahora: AHORA };
+    const opciones = { secreto: SECRETO, ahora };
     if (toleranciaMs !== undefined) opciones.toleranciaMs = toleranciaMs;
     let esperado;
     try {

@@ -315,6 +315,690 @@
         "valido": false,
         "error": "ErrorDeFirma"
       }
+    },
+    {
+      "nombre": "cuerpo con BOM, firmado con el BOM",
+      "entrada": {
+        "cuerpoBase64": "77u/eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=d1c6391cf10ef2221b345eded747e53b8e3c12e3bea58207dccd73b924983c4d"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "cuerpo con BOM, firmado sin el BOM",
+      "entrada": {
+        "cuerpoBase64": "77u/eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=83e9578da5b2a82f87a836372fbb4fd0479f2f3de15d3dcaf48e73e9e3a4264c"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo sin BOM, firmado con el BOM",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=d1c6391cf10ef2221b345eded747e53b8e3c12e3bea58207dccd73b924983c4d"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo con dos BOM: no es JSON",
+      "entrada": {
+        "cuerpoBase64": "77u/77u/eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=debe85a40269285258fad8ca11361701ff3747596fd3d19b96682aea7622f2cb"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo con blanco antes del BOM: no es JSON",
+      "entrada": {
+        "cuerpoBase64": "IO+7v3siZXZlbnRvIjoicHJ1ZWJhIiwiaWQiOiJlbnRyZWdhLWRlLXBydWViYS01IiwiZmVjaGEiOiIyMDI2LTExLTMwVDA5OjAwOjAwLTAzOjAwIn0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=b7eb958ae5a68535004d289a2678eaba8cb54c6bbb2000717dee6d52142dc3c0"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo firmado con UTF-8 inválido: un byte 80 suelto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJub3RhIjoieIB5In0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=3ba1a7238b3f70d8794ba998f84b2c9e60482e3ca9922bf3041fb0cdb0a41960"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo firmado con UTF-8 inválido: un € cortado (E2 82)",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJub3RhIjoieOKCeSJ9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=6949e443159a6cc984aec9e43e07062297b026a3ab9eda46fc10e2fa5403c88c"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo firmado con UTF-8 inválido: un surrogate codificado (ED A0 80)",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJub3RhIjoieO2ggHkifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=998dde688ff304c72decd10b080a3cdf5545228f305736e8b1e4b4b5c7c559cf"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "cuerpo firmado con UTF-8 inválido: un BOM cortado (EF BB)",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJub3RhIjoieO+7eSJ9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=87037a04027e39aa9ad1010372589f9fd2a940d4e17d2dbd11428aa05f4f9177"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un alto suelto en un texto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiYVx1ZDgwMGIifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=6069b68045f9d1b7597d525d3bfa876554a7f7110830ebd1ee14a9a25a71d096"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un bajo suelto en un texto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiYVx1ZGMwMGIifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=72ecb25c32a15c4a04f60e136aca5700c3518488d7864f63567ea955cdf7c018"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un par invertido",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiXHVkYzAwXHVkODAwIn0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=8748fe0bf773690aba632ec7306f52ba850577d03dc6a5d055ffc72339838cbe"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un alto al final de un texto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiYWJcdWQ4MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=666d80a925b787ac130a263eb8651206986ad3afdf3969c3cb44321a3fc18c34"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un alto seguido de la barra escapada y udc00",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiXHVkODAwXFx1ZGMwMCJ9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=89b6c50cbf909b14743393b67543628535bd535a730cd954af98241775071b11"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un surrogate suelto en una clave",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJcdWQ4MDAiOjF9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=4b952fdb81db5175912b3d9cd966a2469ea7c0e04f2e1d1850bf9d822ac27ca3"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un surrogate suelto en evento",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmFcdWRmZmYifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=cd86a4b4bc4302de0309648e82b9a71792498846994c85896ee9663621bcb50e"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "mal formado: un surrogate suelto en una clave repetida que pierde",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJhIjoiXHVkODAwIiwiYSI6IngifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=52cc09199373ae659e8ea3ceed4f7700907ac8bc876af841e7fca3b525cbad3f"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "bien formado: un par de surrogates escapado es su carácter",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiXHVkODNkXHVkZTAwIFx1RDgzRFx1REUwMCJ9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=aaa05167d90d28a98dd397c9a0538d91831c73245780b05df1da05a0e928d8e6"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "nota": "😀 😀"
+        }
+      }
+    },
+    {
+      "nombre": "bien formado: la barra escapada es el texto literal \\ud800",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJub3RhIjoiXFx1ZDgwMCIsIlxcdWRjMDAiOjF9",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=d51def6e89a909d5d15ef4d762267a959337ce1b984bbfa7cb88e9f913edccb9"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "nota": "\\ud800",
+          "\\udc00": 1
+        }
+      }
+    },
+    {
+      "nombre": "U5: NaN en el cuerpo no es JSON",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJuIjpOYU59",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=a7665534048614ded761aeb552422150837f43852ec50fc4f0ac65fc338c7a74"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "U5: Infinity en el cuerpo no es JSON",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJuIjpJbmZpbml0eX0=",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=33b49d846cccc59f6e569e67ab29a92ce765c78a631daf85ea740f93e0da9d4d"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "U5: con evento repetido gana el último",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJjZXJ0aWZpY2FjaW9uLmZpbmFsaXphZGEiLCJldmVudG8iOiJwcnVlYmEifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=ade03629ecbb19fb24ddc1bf0f300c4e259b80280390370bf0f2e79d0fc89981"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba"
+        }
+      }
+    },
+    {
+      "nombre": "U5: con una clave repetida gana la última, entera",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAiLCJhIjp7ImIiOjF9LCJhIjp7ImMiOjJ9fQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T09:00:00-03:00",
+          "X-Enrolamiento-Firma": "sha256=7fa2d18edf23ba04b2549a0e2ce000fc6e27efe3bad5032581fe24f8dd0bbec4"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00",
+          "a": {
+            "c": 2
+          }
+        }
+      }
+    },
+    {
+      "nombre": "fecha: el 30 de febrero",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-02-30T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=0cc10f62cf4a5c4baa1497bf31521d897f90a63d9678e997b3cae10eb3a1ceab"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1772452800000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el 29 de febrero de un año que no es bisiesto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-02-29T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=3c1d590a4469ee7e9ee2ac8659eed82ea2829b29824b59c94c303c0c610d7cc1"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1772366400000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el 29 de febrero de 2100, que no es bisiesto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2100-02-29T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=c14fd02098a43714c7f03d34498cd94b0767835006878e85ae0b9d869c45aeeb"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 4107585600000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el 31 de noviembre",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-31T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=c6ab6f4b4de76d8a9fa17283b8748150d64892eb68a5ac677b63949d61d3c10d"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796126400000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el día 0",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-12-00T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=058e8594338a190f2267185355ae5c9e3a4ee50127ba866a724ca21820717011"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el mes 0",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-00-10T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=3eeaff7da5816db03369232b8a07275bb427f8d38c527a5f23b57c7ddc14c353"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el mes 13",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-13-01T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=5883309dc95008807e0249041c502b0bd80e3489ca1658a7d423810e1fc33fc7"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: las 24:00",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T24:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=25b341ffd4217fcc56dd99e30d4963e8b31ec91994f635ead8f390a1e9accc5b"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796083200000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el minuto 60",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T11:60:00Z",
+          "X-Enrolamiento-Firma": "sha256=2f9ca8b28eac02b7b7965223a2e54923fa351cc6737f82cfd3517ceab52bd41b"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el segundo 60",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T11:59:60Z",
+          "X-Enrolamiento-Firma": "sha256=f2cb45f32dd7be130c34f5061fd9cc2b73fed45c8c6f4bad556ba1b385fdc2c6"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: un desfase de 24 horas",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-12-01T12:00:00+24:00",
+          "X-Enrolamiento-Firma": "sha256=345283572bddc184e5d24babdd2a33c4bebe5b677178682607dd242ba6182ac5"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: un desfase con el minuto 60",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T13:00:00+00:60",
+          "X-Enrolamiento-Firma": "sha256=d25259ab8f148d8fe7852f4aa3985536b816cb263a850ffe441f31683efd5596"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": false,
+        "error": "ErrorDeFirma"
+      }
+    },
+    {
+      "nombre": "fecha: el 29 de febrero de un año bisiesto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2028-02-29T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=867b5eb95b855a579d90bc85bba1a9a490590991ca95d85b2381b779d81346a5"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1835438400000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "fecha: el 29 de febrero de 2000, que es bisiesto",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2000-02-29T12:00:00Z",
+          "X-Enrolamiento-Firma": "sha256=9ad7722c8fb16b8659d39e33c657c1151444598c14b12a900845b805afcddb5c"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 951825600000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "fecha: un desfase de +23:59",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-12-01T11:59:00+23:59",
+          "X-Enrolamiento-Firma": "sha256=aa2db20b2652e950de25e0237a01939f394f9ca0ebec2194fd23cfb5b622819d"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "fecha: un desfase de -23:59",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-29T12:01:00-23:59",
+          "X-Enrolamiento-Firma": "sha256=9367b00196dc0afd8311b28e383ef3fc2b94153e9e59fb0afd5484f9938fd993"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796040000000
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
+    },
+    {
+      "nombre": "fecha: 23:59:59 con fracción",
+      "entrada": {
+        "cuerpoBase64": "eyJldmVudG8iOiJwcnVlYmEiLCJpZCI6ImVudHJlZ2EtZGUtcHJ1ZWJhLTUiLCJmZWNoYSI6IjIwMjYtMTEtMzBUMDk6MDA6MDAtMDM6MDAifQ==",
+        "cabeceras": {
+          "X-Enrolamiento-Fecha": "2026-11-30T23:59:59.999Z",
+          "X-Enrolamiento-Firma": "sha256=b8e0e15e4a9c54d540151bc8ffdbdcfe30b32cec341afcc89b25471ff4029dca"
+        },
+        "secreto": "secreto-de-prueba",
+        "ahora": 1796083199999
+      },
+      "esperado": {
+        "valido": true,
+        "evento": {
+          "evento": "prueba",
+          "id": "entrega-de-prueba-5",
+          "fecha": "2026-11-30T09:00:00-03:00"
+        }
+      }
     }
   ]
 }

@@ -14,6 +14,7 @@ import {
   comprobarRespuesta,
   cuerpoSimulado,
   generarVectores,
+  queryCodificada,
   serializar,
 } from './generate-vectors.mjs';
 
@@ -36,9 +37,9 @@ test('cada archivo de vectores tiene el formato { version, casos: [{ nombre, ent
   assert.deepEqual(VERSIONES, {
     'webhooks.json': 1,
     'ambiente.json': 1,
-    'parametros.json': 1,
+    'parametros.json': 2,
     'errores.json': 2,
-    'reintentos.json': 2,
+    'reintentos.json': 3,
   });
   for (const archivo of ARCHIVOS) {
     const vectores = JSON.parse(await leerGuardado(archivo));
@@ -417,4 +418,90 @@ test('reintentos.json: los datos de un 2xx con Unicode mal formado, BOM y claves
   assert.deepEqual(fuera.esperado, { intentos: 1, lanza: 'ErrorDeApi' });
   const automatico = casos.find((c) => c.nombre === 'código automático con UTF-8 inválido en el mensaje se reintenta igual');
   assert.deepEqual(automatico.esperado, { intentos: 2 });
+});
+
+// Desde vectors-v4: las seis reglas de GUIDELINES que antes ningún vector fijaba.
+
+async function porNombre(archivo) {
+  return new Map(JSON.parse(await leerGuardado(archivo)).casos.map((caso) => [caso.nombre, caso]));
+}
+
+test('queryCodificada da la query sin decodificar, de nombre a valor', () => {
+  assert.deepEqual(queryCodificada(new URL('https://x.cl/a?b=1&c=a+b%2B&d=&e')), { b: '1', c: 'a+b%2B', d: '', e: '' });
+  assert.deepEqual(queryCodificada(new URL('https://x.cl/a')), {});
+  assert.throws(() => queryCodificada(new URL('https://x.cl/a?b=1&b=2')), /repite/);
+});
+
+test('parametros.json: la query y la ruta, codificadas como URLSearchParams y encodeURIComponent (GUIDELINES §3)', async () => {
+  const casos = await porNombre('parametros.json');
+  const qc = (nombre) => casos.get(nombre).esperado.queryCodificada;
+  assert.deepEqual(qc('query: un booleano true y un entero'), { descargarCafAntiguos: 'true', ultimoFolio: '100', ambiente: '0' });
+  assert.equal(qc('query: un booleano false').descargarCafAntiguos, 'false');
+  assert.equal(qc('query: un texto con lo que se codifica').mensaje, 'a+b%2Bc%7E*%27%28%29%21%26%3D%2F%3F%23%25%C3%B1%E2%82%AC%F0%9F%98%80');
+  assert.equal(qc('query: lo que no se codifica').mensaje, 'AZaz09-_.*');
+  assert.equal(qc('query: un texto vacío va con el signo igual').mensaje, '');
+  assert.equal(casos.get("ruta: lo que no se codifica, con !'()*~").esperado.ruta, "/v1/respaldos/AZaz09-_.!~*'()");
+  assert.equal(casos.get('ruta: el espacio, +, %, ñ, € y 😀 se codifican').esperado.ruta, '/v1/respaldos/a%20b%2Bc%25%C3%B1%E2%82%AC%F0%9F%98%80');
+});
+
+test('parametros.json y ambiente.json: null es ausente en la query, en las cabeceras y en ambiente; null en el cuerpo (GUIDELINES §3)', async () => {
+  const parametros = await porNombre('parametros.json');
+  assert.deepEqual(parametros.get('null en la query es un parámetro ausente').esperado.queryCodificada, { ambiente: '0' });
+  assert.equal(parametros.get('null en un parámetro de cabecera es ausente').esperado.cabeceras, undefined);
+  assert.equal(parametros.get('null en las cabeceras de la llamada es una cabecera ausente').esperado.cabeceras, undefined);
+  assert.equal(parametros.get('null en el cuerpo va como null').esperado.cuerpo.referencia_externa, null);
+  assert.equal(parametros.get('null en un parámetro de ruta: falta').esperado.error, 'ErrorDeConfiguracion');
+  assert.equal(parametros.get('clave desconocida con null').esperado.envia, false);
+  const ambiente = await porNombre('ambiente.json');
+  assert.deepEqual(ambiente.get('ambiente null en la llamada toma el del cliente').esperado.query, { ambiente: '1' });
+  assert.equal(ambiente.get('ambiente null en la llamada, sin ambiente en el cliente').esperado.envia, false);
+  assert.equal(ambiente.get('caf.descargar con ambiente null y sin ambiente en el cliente').esperado.envia, false);
+});
+
+test('parametros.json: el User-Agent del integrador va detrás del del SDK, y uno con controles no sale (GUIDELINES §11)', async () => {
+  const casos = [...(await porNombre('parametros.json')).values()].filter((caso) => caso.nombre.startsWith('User-Agent'));
+  assert.ok(casos.length >= 10);
+  const ua = (caso) => caso.esperado.userAgentDelIntegrador;
+  const porCaso = new Map(casos.map((caso) => [caso.nombre, caso]));
+  assert.equal(ua(porCaso.get('User-Agent del cliente: va detrás del del SDK')), 'mi-erp/2.3');
+  assert.equal(ua(porCaso.get('User-Agent de la llamada gana al del cliente')), 'llamada/2.0');
+  assert.equal(ua(porCaso.get('User-Agent sin el blanco de los extremos')), 'mi-erp/2.3');
+  assert.equal(ua(porCaso.get('User-Agent vacío no agrega nada')), null);
+  for (const nombre of ['User-Agent con CR LF', 'User-Agent con NUL', 'User-Agent con DEL', 'User-Agent con un carácter sobre U+00FF']) {
+    assert.deepEqual(porCaso.get(nombre).esperado, { envia: false, error: 'ErrorDeConfiguracion' }, nombre);
+  }
+});
+
+test('webhooks.json: BOM firmado, lo mal formado rechazado y la fecha del calendario (GUIDELINES §7)', async () => {
+  const casos = await porNombre('webhooks.json');
+  const valido = (nombre) => casos.get(nombre).esperado.valido;
+  assert.equal(valido('cuerpo con BOM, firmado con el BOM'), true);
+  assert.equal(casos.get('cuerpo con BOM, firmado con el BOM').esperado.evento.evento, 'prueba');
+  for (const nombre of ['cuerpo con BOM, firmado sin el BOM', 'cuerpo sin BOM, firmado con el BOM', 'cuerpo con dos BOM: no es JSON']) {
+    assert.equal(valido(nombre), false, nombre);
+  }
+  const malFormados = [...casos.keys()].filter((n) => n.startsWith('mal formado:') || n.startsWith('cuerpo firmado con UTF-8 inválido'));
+  assert.ok(malFormados.length >= 10);
+  for (const nombre of malFormados) assert.equal(valido(nombre), false, nombre);
+  assert.equal(casos.get('bien formado: un par de surrogates escapado es su carácter').esperado.evento.nota, '😀 😀');
+  assert.equal(valido('U5: NaN en el cuerpo no es JSON'), false);
+  assert.equal(casos.get('U5: con evento repetido gana el último').esperado.evento.evento, 'prueba');
+  for (const nombre of ['fecha: el 30 de febrero', 'fecha: las 24:00', 'fecha: el segundo 60', 'fecha: un desfase de 24 horas']) {
+    assert.equal(valido(nombre), false, nombre);
+  }
+  for (const nombre of ['fecha: el 29 de febrero de un año bisiesto', 'fecha: un desfase de +23:59', 'fecha: un desfase de -23:59']) {
+    assert.equal(valido(nombre), true, nombre);
+  }
+});
+
+test('reintentos.json: un 2xx sin datos es «sin datos» en toda operación, y el JSON null es un dato (GUIDELINES §5)', async () => {
+  const casos = [...(await porNombre('reintentos.json')).values()];
+  const sinDatos = casos.filter((caso) => caso.esperado.sinDatos);
+  assert.ok(sinDatos.length >= 5);
+  for (const caso of sinDatos) {
+    assert.equal(caso.esperado.intentos, 1, caso.nombre);
+    assert.equal(caso.esperado.lanza, undefined, caso.nombre);
+  }
+  assert.ok(sinDatos.some((caso) => caso.entrada.operacion === 'caf_v1_descargar'));
+  assert.deepEqual(casos.find((caso) => caso.nombre === '200 con el JSON null: el dato null, no «sin datos»').esperado, { intentos: 1, datos: null });
 });

@@ -341,6 +341,114 @@
         "error": "ErrorDeConfiguracion",
         "sugerencia": null
       }
+    },
+    {
+      "nombre": "ambiente null en la llamada toma el del cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": null
+        },
+        "ambienteDelCliente": 1
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/caf/11111111-1/listar/33",
+        "query": {
+          "ambiente": "1"
+        },
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "ambiente null en la llamada, sin ambiente en el cliente",
+      "entrada": {
+        "operacion": "caf_v1_listar",
+        "metodo": "caf.listar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "ambiente null en la ruta toma el del cliente",
+      "entrada": {
+        "operacion": "empresas_v1_permisos",
+        "metodo": "empresas.permisos",
+        "params": {
+          "rutEmpresa": "11111111-1",
+          "rutUsuario": "11111111-1",
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "ambiente": null
+        },
+        "ambienteDelCliente": 0
+      },
+      "esperado": {
+        "envia": true,
+        "metodoHttp": "POST",
+        "ruta": "/v1/empresas/11111111-1/permisos/11111111-1/0",
+        "query": {},
+        "cuerpo": {
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba"
+        }
+      }
+    },
+    {
+      "nombre": "caf.descargar con ambiente null y sin ambiente en el cliente",
+      "entrada": {
+        "operacion": "caf_v1_descargar",
+        "metodo": "caf.descargar",
+        "params": {
+          "rut": "11111111-1",
+          "tipoDocumento": 33,
+          "Data": "cGZ4LWRlLXBydWViYQ==",
+          "Contrasenna": "clave-de-prueba",
+          "cantidad": 10,
+          "ambiente": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion"
+      }
+    },
+    {
+      "nombre": "operación sin ambiente rechaza un ambiente null",
+      "entrada": {
+        "operacion": "certificaciones_v1_consultar",
+        "metodo": "certificaciones.v1.consultar",
+        "params": {
+          "rut": "11111111-1",
+          "ambiente": null
+        },
+        "ambienteDelCliente": null
+      },
+      "esperado": {
+        "envia": false,
+        "error": "ErrorDeConfiguracion",
+        "sugerencia": null
+      }
     }
   ]
 }
