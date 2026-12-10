@@ -416,7 +416,7 @@ function definicionesDeParametros() {
       {
         nombre: 'query: un correo con + y @',
         operacion: 'certificaciones_v1_actualizar_casillas_intercambio',
-        params: { rut: RUT, ambiente: 0, ...CERTIFICADO, correoContactoEmpresa: 'dte+caf@ejemplo.cl' },
+        params: { rut: RUT, ambiente: 0, ...CERTIFICADO, correoContactoEmpresa: 'dte+caf@ejemplo.cl', correoContactoSii: 'sii@ejemplo.cl' },
       },
       { nombre: 'query: la query fija, codificada', operacion: 'respaldos_v1_descargar', params: { id: 'respaldo-de-prueba' } },
       { nombre: "ruta: lo que no se codifica, con !'()*~", operacion: 'respaldos_v1_consultar', params: { id: "AZaz09-_.!~*'()" } },
