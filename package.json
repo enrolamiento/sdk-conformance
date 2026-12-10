@@ -16,6 +16,6 @@
   },
   "devDependencies": {
     "ajv": "8.20.0",
-    "enrolamiento": "0.8.0"
+    "enrolamiento": "0.9.0"
   }
 }

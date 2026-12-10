@@ -459,7 +459,7 @@ Las publicadas:
 | `catalog-v1` | El catálogo con `formato` 1. |
 | `vectors-v2` | Generados con Node 0.7.0. Agrega los casos de la [decisión 5](GUIDELINES.md#5-errores): un 2xx que no es JSON es un error y nunca se reintenta, y el HTML nunca queda en `mensaje`. Ningún caso de `vectors-v1` cambia. |
 | `catalog-v1.1` | `tipo` en cada enum, y errores para lo que el catálogo perdería en silencio. Con el contrato 1.19.0, el catálogo es el de `catalog-v1` más `tipo`. |
-| `vectors-v4` | Sin publicar todavía: se etiqueta cuando el SDK de Node que los genera pasa todos. Fija las seis conductas en que los SDK publicados diferían: en los webhooks, la firma sobre los bytes crudos con BOM, lo mal formado rechazado (U1 y U3 no se aplican) y la fecha del calendario ([decisión 7](GUIDELINES.md#7-webhooks)); el `User-Agent` del integrador detrás del del SDK ([decisión 11](GUIDELINES.md#11-versión-del-contrato)); la query y la ruta comparadas codificadas, y `null` como ausente en la query y en las cabeceras ([decisión 3](GUIDELINES.md#ausente-y-nulo)); los nombres de los vectores, que traduce cada ejecutor ([decisión 12](GUIDELINES.md#12-conformidad)); y «sin datos» en toda operación ([decisión 5](GUIDELINES.md#un-2xx-que-no-es-json)). Trae el formato 2 de `parametros.json` y el 3 de `reintentos.json`. Ningún caso de `vectors-v3` cambia. |
+| `vectors-v4` | Generados con Node 0.9.0. Fija las seis conductas en que los SDK publicados diferían: en los webhooks, la firma sobre los bytes crudos con BOM, lo mal formado rechazado (U1 y U3 no se aplican) y la fecha del calendario ([decisión 7](GUIDELINES.md#7-webhooks)); el `User-Agent` del integrador detrás del del SDK ([decisión 11](GUIDELINES.md#11-versión-del-contrato)); la query y la ruta comparadas codificadas, y `null` como ausente en la query y en las cabeceras ([decisión 3](GUIDELINES.md#ausente-y-nulo)); los nombres de los vectores, que traduce cada ejecutor ([decisión 12](GUIDELINES.md#12-conformidad)); y «sin datos» en toda operación ([decisión 5](GUIDELINES.md#un-2xx-que-no-es-json)). Trae el formato 2 de `parametros.json` y el 3 de `reintentos.json`. Ningún caso de `vectors-v3` cambia. |
 | `vectors-v3` | Generados con Node 0.8.0. Agrega las reglas U1 a U5 de [«Unicode mal formado»](GUIDELINES.md#unicode-mal-formado): un U+FFFD por subparte maximal de UTF-8 inválido, un surrogate escapado sin pareja leído como U+FFFD, `NaN` que no es JSON y la clave repetida en la que gana la última. Trae el formato 2 de `errores.json` y `reintentos.json` (`cuerpoBase64`, `datos`), los esquemas de `vectors/schema/` y el corpus `vectors/utf8-corpus.json`. Ningún caso de `vectors-v2` cambia. |
 
 ## Compatibilidad
@@ -471,6 +471,7 @@ Qué etiquetas pasa cada SDK publicado, en su CI. Se actualiza con cada publicac
 | Node | 0.6.1 | `vectors-v1` | — |
 | Node | 0.7.0 | `vectors-v2` | — |
 | Node | 0.8.0 | `vectors-v3` | — |
+| Node | 0.9.0 | `vectors-v4` | — |
 | .NET | 0.1.0 | `vectors-v1` | — |
 | .NET | 0.1.1 | `vectors-v2` | — |
 | .NET | 0.2.0 | `vectors-v3` | — |
