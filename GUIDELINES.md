@@ -14,10 +14,9 @@ vectores. Un SDK no se aparta por su cuenta.
   `referencia_externa`, `tipoDocumento`, también cuando el nombre tiene una errata (`Estapa` en la query de
   `certificaciones_v1_buscar`). Es la decisión de Node: no traducir evita dos documentaciones, la de la API y la del
   SDK. Los parámetros de ruta, de query y del cuerpo van juntos en un solo objeto (o el equivalente del lenguaje).
-- **Un parámetro que va en una cabecera** se nombra por la cabecera, sin la `X-` inicial y en camelCase:
-  `X-Consultar-Sii` es `consultarSii`, la clave de `enCabecera` del [catálogo](README.md#el-catálogo). Es el mismo
-  nombre en Node, PHP y Python, como los demás parámetros. Solo una capa tipada cuyas propiedades van en otra
-  convención lo cambia: `ConsultarSii` en las clases de parámetros de .NET.
+- **Un parámetro que va en una cabecera** se nombra por la cabecera, sin la `X-` inicial y en la convención de
+  nombres de variables del lenguaje: `X-Consultar-Sii` es `consultarSii` en Node y PHP (la clave de `enCabecera` del
+  [catálogo](README.md#el-catálogo)), `consultar_sii` en Python y `ConsultarSii` en las clases de parámetros de .NET.
 - **Los grupos y los métodos salen de `x-sdk-group` y `x-sdk-name`** del contrato, en la convención del lenguaje.
   Un punto en `x-sdk-group` es un subgrupo (`certificaciones.v1`); un punto o un guion bajo en `x-sdk-name` se
   junta en un solo nombre (`anulacion_masiva.anular` es `anulacionMasivaAnular` en Node).
