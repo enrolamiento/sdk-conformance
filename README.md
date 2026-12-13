@@ -472,16 +472,28 @@ Qué etiquetas pasa cada SDK publicado, en su CI. Se actualiza con cada publicac
 | Node | 0.7.0 | `vectors-v2` | — |
 | Node | 0.8.0 | `vectors-v3` | — |
 | Node | 0.9.0 | `vectors-v4` | — |
+| Node | 0.10.0 | `vectors-v4` | — |
+| Node | 0.11.0 | `vectors-v4` | — |
+| Node | 0.11.1 | `vectors-v4` | — |
 | .NET | 0.1.0 | `vectors-v1` | — |
 | .NET | 0.1.1 | `vectors-v2` | — |
 | .NET | 0.2.0 | `vectors-v3` | — |
 | .NET | 0.3.0 | `vectors-v4` | — |
+| .NET | 0.4.0 | `vectors-v4` | — |
+| .NET | 0.5.0 | `vectors-v4` | — |
+| .NET | 0.5.1 | `vectors-v4` | — |
 | PHP | 0.1.0 | `vectors-v1` | `catalog-v1` |
 | PHP | 0.1.1 | `vectors-v2` | `catalog-v1.1` |
 | PHP | 0.1.2 | `vectors-v2` | `catalog-v1.1` |
 | PHP | 0.2.0 | `vectors-v3` | `catalog-v1.1` |
 | PHP | 0.3.0 | `vectors-v4` | `catalog-v1.1` |
+| PHP | 0.4.0 | `vectors-v4` | `catalog-v1.1` |
+| PHP | 0.5.0 | `vectors-v4` | `catalog-v1.1` |
+| PHP | 0.5.1 | `vectors-v4` | `catalog-v1.1` |
 | Python | 0.1.0 | `vectors-v4` | `catalog-v1.1` |
+| Python | 0.2.0 | `vectors-v4` | `catalog-v1.1` |
+| Python | 0.3.0 | `vectors-v4` | `catalog-v1.1` |
+| Python | 0.3.1 | `vectors-v4` | `catalog-v1.1` |
 
 El SDK de Node es la referencia: genera los vectores, y no usa el catálogo. .NET genera su código desde el contrato.
 PHP y Python generan el suyo desde el catálogo.
